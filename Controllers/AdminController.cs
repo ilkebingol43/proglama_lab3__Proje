@@ -55,6 +55,32 @@ namespace Lab3_proje.Controllers
             return View(liste);
         }
 
+
+        [HttpGet]
+        public async Task<IActionResult> Ek17(int id)
+        {
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.User)
+                .ThenInclude(u => u!.OgrenciDetay)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (basvuru == null)
+            {
+                return NotFound();
+            }
+
+            if (basvuru.Statu != "Tamamlandi")
+            {
+                TempData["Hata"] =
+                    "Belge yalnızca tamamlanan başvurular için oluşturulabilir.";
+
+                return RedirectToAction(nameof(Tamamlananlar));
+            }
+
+            return View(basvuru);
+        }
+
+
         // Test veri seti yükleme ekranını açar
         [HttpGet]
         public IActionResult VeriSetiYukle()

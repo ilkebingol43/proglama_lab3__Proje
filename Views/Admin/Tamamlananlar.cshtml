@@ -106,6 +106,15 @@
                                     <!-- İşlemler -->
                                     <td class="text-end">
                                         <div class="btn-group btn-group-sm">
+
+                                            <a asp-controller="Admin"
+                                               asp-action="Ek17"
+                                               asp-route-id="@item.Id"
+                                               class="btn btn-outline-success btn-sm"
+                                               target="_blank">
+                                                Ek-17 Taslağı
+                                            </a>
+
                                             <!-- Dosyayı İndir -->
                                             <a href="@item.DosyaYolu" target="_blank" class="btn btn-outline-secondary" download title="Belgeyi İndir">
                                                 İndir
