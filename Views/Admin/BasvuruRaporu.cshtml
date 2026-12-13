@@ -1,0 +1,102 @@
+﻿@model Lab3_proje.Models.Entities.StajBasvuru
+
+@{
+    ViewData["Title"] = "Başvuru Raporu";
+
+    var ogrenci = Model.User;
+    var detay = ogrenci?.OgrenciDetay;
+}
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Başvuru Raporu</h2>
+            <p class="text-muted mb-0">
+                Başvuru no: @Model.Id
+            </p>
+        </div>
+
+        <a asp-controller="Admin"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Başvurulara Dön
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">Öğrenci Bilgileri</h5>
+        </div>
+
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Ad soyad</dt>
+                <dd class="col-sm-8">@(ogrenci?.Name ?? "-")</dd>
+
+                <dt class="col-sm-4">Öğrenci numarası</dt>
+                <dd class="col-sm-8">@(detay?.OgrenciNo ?? "-")</dd>
+
+                <dt class="col-sm-4">Bölüm</dt>
+                <dd class="col-sm-8">@(detay?.OkuduguBolum ?? "-")</dd>
+
+                <dt class="col-sm-4">E-posta</dt>
+                <dd class="col-sm-8">@(ogrenci?.Email ?? "-")</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">Başvuru Bilgileri</h5>
+        </div>
+
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Durum</dt>
+                <dd class="col-sm-8">@Model.Statu</dd>
+
+                <dt class="col-sm-4">Yüklenen dosya</dt>
+                <dd class="col-sm-8">@Model.DosyaAdi</dd>
+
+                <dt class="col-sm-4">Yükleme tarihi</dt>
+                <dd class="col-sm-8">
+                    @Model.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")
+                </dd>
+
+                <dt class="col-sm-4">Staj tarihleri</dt>
+                <dd class="col-sm-8">
+                    @Model.StajBaslangicTarihi.ToString("dd.MM.yyyy")
+                    -
+                    @Model.StajBitisTarihi.ToString("dd.MM.yyyy")
+                </dd>
+
+                <dt class="col-sm-4">Seçilen günler</dt>
+                <dd class="col-sm-8">@Model.SecilenHaftalikGunler</dd>
+
+                <dt class="col-sm-4">Hesaplanan süre</dt>
+                <dd class="col-sm-8">
+                    @Model.HesaplanmısStajGunSayısı iş günü
+                </dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">Sistem Doğrulama Notu</h5>
+        </div>
+
+        <div class="card-body">
+            @if (string.IsNullOrWhiteSpace(Model.raporMesajı))
+            {
+                <p class="text-muted mb-0">
+                    Bu başvuru için kayıtlı doğrulama notu bulunmuyor.
+                </p>
+            }
+            else
+            {
+                <p class="mb-0" style="white-space: pre-wrap;">@Model.raporMesajı</p>
+            }
+        </div>
+    </div>
+</div>

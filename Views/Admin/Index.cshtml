@@ -178,6 +178,14 @@
                                     <td class="text-end pe-4 py-3">
                                         <div class="btn-group btn-group-sm">
 
+                                            <a asp-controller="Admin"
+                                               asp-action="BasvuruRaporu"
+                                               asp-route-id="@item.Id"
+                                               class="btn btn-outline-info"
+                                               title="Başvuru raporunu görüntüle">
+                                                Rapor
+                                            </a>
+
                                             <!-- Dosya İndir -->
                                             <a href="@item.DosyaYolu" target="_blank" class="btn btn-outline-secondary" download title="Belgeyi İndir">
                                                 İndir

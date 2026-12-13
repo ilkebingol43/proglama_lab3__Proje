@@ -56,6 +56,24 @@ namespace Lab3_proje.Controllers
         }
 
 
+
+        [HttpGet]
+        public async Task<IActionResult> BasvuruRaporu(int id)
+        {
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.User)
+                .ThenInclude(u => u!.OgrenciDetay)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (basvuru == null)
+            {
+                return NotFound();
+            }
+
+            return View(basvuru);
+        }
+
+
         [HttpGet]
         public async Task<IActionResult> Ek17(int id)
         {
