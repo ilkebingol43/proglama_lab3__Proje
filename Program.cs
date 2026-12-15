@@ -57,3 +57,4 @@ using (var scope = app.Services.CreateScope()) //
     DbSeeder.SeedAdmin(context);
 }
  app.Run();
+

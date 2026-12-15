@@ -3,8 +3,7 @@
 @{
     Layout = null;
 
-    var ogrenci = Model.User;
-    var detay = ogrenci?.OgrenciDetay;
+    var ogrenci = Model.Ogrenci;
 }
 
 <!DOCTYPE html>
@@ -111,11 +110,11 @@
                 </tr>
                 <tr>
                     <th>Öğrenci numarası</th>
-                    <td>@(detay?.OgrenciNo ?? "-")</td>
+                    <td>@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</td>
                 </tr>
                 <tr>
                     <th>Bölüm</th>
-                    <td>@(detay?.OkuduguBolum ?? "-")</td>
+                    <td>@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "-" : ogrenci.OkuduguBolum)</td>
                 </tr>
                 <tr>
                     <th>E-posta</th>

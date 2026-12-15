@@ -53,8 +53,8 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
-            // Kurallar sınıfı için geçici User nesnesi
-            var tempUser = new User
+            // Kurallar sınıfı için geçici Ogrenci nesnesi
+            var tempUser = new Ogrenci
             {
                 Name = model.Name,
                 UserName = model.UserName,
@@ -84,23 +84,24 @@ namespace Lab3_proje.Controllers
             }
 
             // Kullanıcı Aynı e posta ile kayıt olmaması için bir kontrol
-            if (_context.Users.Any(u => u.Email.ToLower() == model.Email.ToLower()))
+            if (_context.Ogrenciler.Any(u => u.Email.ToLower() == model.Email.ToLower()))
             {
                 ViewBag.Hata = "Bu e-posta adresiyle zaten kayıtlı bir hesap bulunmaktadır!";
                 return View(model);
             }
-            // Kullanıcı Aynı UserName ile kyaıt olmaması için bir kontrol 
-            if(_context.Users.Any(u => u.UserName.ToLower() == model.UserName.ToLower()))
-    {
+            // Kullanıcı Aynı UserName ile kayıt olmaması için bir kontrol 
+            if (_context.Ogrenciler.Any(u => u.UserName.ToLower() == model.UserName.ToLower()))
+            {
                 ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış! Başka bir kullanıcı adı seçin.";
                 return View(model);
             }
 
-            // Yeni kullanıcı nesnesi oluşturma
-            var newUser = new User
+            // Yeni öğrenci nesnesi oluşturma
+            var newUser = new Ogrenci
             {
                 Name = model.Name,
                 UserName = model.UserName,
+                OgrenciNo = model.UserName,
                 Email = model.Email,
                 Role = "ROLE_STUDENT"
             };
@@ -108,7 +109,7 @@ namespace Lab3_proje.Controllers
             newUser.BoslukTemizle(newUser.Name);
             newUser.SifreyiHashle(model.Password);
 
-            _context.Users.Add(newUser);
+            _context.Ogrenciler.Add(newUser);
             _context.SaveChanges();
 
             return RedirectToAction("OgrenciLogin");
@@ -139,20 +140,20 @@ namespace Lab3_proje.Controllers
             }
 
             // kullanıcı adı kontrolü
-            if (_context.Users.Any(u => u.UserName == model.UserName))
+            if (_context.Admins.Any(u => u.UserName == model.UserName))
             {
                 ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış! Başka bir kullanıcı adı seçin.";
                 return View(model);
             }
 
             // eposta kontrolü
-            if (_context.Users.Any(u => u.Email == model.Email))
+            if (_context.Admins.Any(u => u.Email == model.Email))
             {
                 ViewBag.Hata = "Bu e-posta adresiyle zaten kayıtlı bir hesap var!";
                 return View(model);
             }
 
-            var tempUser = new User
+            var tempUser = new Admin
             {
                 Name = model.Name,
                 UserName = model.UserName,
@@ -179,7 +180,7 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
-            var newAdmin = new User
+            var newAdmin = new Admin
             {
                 Name = model.Name,
                 UserName = model.UserName,
@@ -190,7 +191,7 @@ namespace Lab3_proje.Controllers
             newAdmin.BoslukTemizle(newAdmin.Name);
             newAdmin.SifreyiHashle(model.Password);
 
-            _context.Users.Add(newAdmin);
+            _context.Admins.Add(newAdmin);
             _context.SaveChanges();
 
             return RedirectToAction("AdminLogin");
@@ -211,9 +212,8 @@ namespace Lab3_proje.Controllers
                 return View(model);
 
             
-            var user = _context.Users.FirstOrDefault(u =>
-                (u.UserName == model.UsernameOrEmail || u.Email == model.UsernameOrEmail)
-                && u.Role == "ROLE_STUDENT");
+            var user = _context.Ogrenciler.FirstOrDefault(u =>
+                u.UserName == model.UsernameOrEmail || u.Email == model.UsernameOrEmail);
 
             if (user == null)
             {
@@ -281,10 +281,9 @@ namespace Lab3_proje.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            // Sadece ROLE_ADMIN rolündekileri ara
-            var user = _context.Users.FirstOrDefault(u =>
-                (u.UserName == model.UsernameOrEmail || u.Email == model.UsernameOrEmail)
-                && u.Role == "ROLE_ADMIN");
+            // Sadece Admins tablosunda ara
+            var user = _context.Admins.FirstOrDefault(u =>
+                u.UserName == model.UsernameOrEmail || u.Email == model.UsernameOrEmail);
 
             if (user == null)
             {
@@ -343,15 +342,15 @@ namespace Lab3_proje.Controllers
         }
 
         [HttpPost]
-        public IActionResult Register(User model)
+        public IActionResult Register(Ogrenci model)
         {
-            if (_context.Users.Any(u => u.UserName == model.UserName))
+            if (_context.Ogrenciler.Any(u => u.UserName == model.UserName))
             {
                 ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış!";
                 return View(model);
             }
 
-            if (_context.Users.Any(u => u.Email == model.Email))
+            if (_context.Ogrenciler.Any(u => u.Email == model.Email))
             {
                 ViewBag.Hata = "Bu e-posta adresiyle kayıtlı bir hesap var!";
                 return View(model);
@@ -377,8 +376,12 @@ namespace Lab3_proje.Controllers
 
             model.SifreyiHashle(model.Password);
             model.Role = "ROLE_STUDENT";
+            if (string.IsNullOrWhiteSpace(model.OgrenciNo))
+            {
+                model.OgrenciNo = model.UserName;
+            }
 
-            _context.Users.Add(model);
+            _context.Ogrenciler.Add(model);
             _context.SaveChanges();
 
             return RedirectToAction("OgrenciLogin");

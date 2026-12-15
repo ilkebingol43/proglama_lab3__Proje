@@ -7,9 +7,9 @@ namespace Lab3_proje.Models.Entities
     public class StajBasvuru
     {
         public int Id { get; set; }
-        public int UserId { get; set; }
-        [ForeignKey("UserId")]
-        public virtual User? User { get; set; }
+        public int OgrenciId { get; set; }
+        [ForeignKey("OgrenciId")]
+        public virtual Ogrenci? Ogrenci { get; set; }
 
         [Required]
         public string DosyaAdi { get; set; } = string.Empty;

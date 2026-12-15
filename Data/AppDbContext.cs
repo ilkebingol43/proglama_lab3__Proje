@@ -11,27 +11,24 @@ namespace Lab3_proje.Data  // Bu dosyanın Lab3_proje projesinin Data klasörün
         {
         }
 
-        // Veritabanındaki fiziksel Users tablomuz
-        public DbSet<User> Users { get; set; }
-        public DbSet<OgrenciDetay> OgrenciDetaylari { get; set; }
+        // Veritabanındaki ayrı tablolar: Admins, Ogrenciler, StajBasvurulari
+        public DbSet<Admin> Admins { get; set; }
+        public DbSet<Ogrenci> Ogrenciler { get; set; }
         public DbSet<StajBasvuru> StajBasvurulari { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            // User ve OgrenciDetay arasındaki ilişki
-            modelBuilder.Entity<User>()
-                .HasOne(u => u.OgrenciDetay)
-                .WithOne(od => od.User)
-                .HasForeignKey<OgrenciDetay>(od => od.UserId)
-                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Admin>().ToTable("Admins");
+            modelBuilder.Entity<Ogrenci>().ToTable("Ogrenciler");
+            modelBuilder.Entity<StajBasvuru>().ToTable("StajBasvurulari");
 
-            // User ve StajBasvuru arasındaki  İlişki (Bir öğrencinin birden çok staj başvurusu olabilir)
+            // Ogrenci ve StajBasvuru arasındaki ilişki (Bir öğrencinin birden çok staj başvurusu olabilir)
             modelBuilder.Entity<StajBasvuru>()
-                .HasOne(sb => sb.User)
-                .WithMany()
-                .HasForeignKey(sb => sb.UserId)
+                .HasOne(sb => sb.Ogrenci)
+                .WithMany(o => o.StajBasvurulari)
+                .HasForeignKey(sb => sb.OgrenciId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

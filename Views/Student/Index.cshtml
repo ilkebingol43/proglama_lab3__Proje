@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Öğrenci Paneli";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var ogrenci = ViewBag.Ogrenci as Lab3_proje.Models.Entities.User;
+    var ogrenci = ViewBag.Ogrenci as Lab3_proje.Models.Entities.Ogrenci;
     bool tamamlandiMi = Model != null && Model.Statu.Equals("tamamlandi", StringComparison.OrdinalIgnoreCase);
 }
 
@@ -35,11 +35,11 @@
                 </div>
                 <div class="mb-3">
                     <small class="text-secondary d-block">Kullanıcı Adı</small>
-                    <span class="fs-5 fw-semibold text-dark">@(ogrenci?.OgrenciDetay?.OgrenciNo ?? ogrenci?.UserName ?? "-")</span>
+                    <span class="fs-5 fw-semibold text-dark">@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</span>
                 </div>
                 <div class="mb-3">
                     <small class="text-secondary d-block">Bölüm</small>
-                    <span class="fs-6 fw-semibold text-dark">@(ogrenci?.OgrenciDetay?.OkuduguBolum ?? "Belirtilmemiş")</span>
+                    <span class="fs-6 fw-semibold text-dark">@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "Belirtilmemiş" : ogrenci.OkuduguBolum)</span>
                 </div>
                 <div class="mb-3">
                     <small class="text-secondary d-block">E-posta</small>
@@ -204,10 +204,25 @@
                                         </tr>
                                         <tr>
                                             <td class="fw-semibold">Öğrenci Numarası</td>
-                                            <td>@(ogrenci?.OgrenciDetay?.OgrenciNo ?? ogrenci?.UserName ?? "-")</td>
-                                            <td>Belge metin içeriğinde tarandı</td>
+                                            <td>@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</td>
+                                            <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
                                             <td class="text-center">
                                                 @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Öğrenci numarası"))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-success">✓ Eşleşti</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold">T.C. Kimlik No</td>
+                                            <td>@(string.IsNullOrWhiteSpace(ogrenci?.TCKimlik) ? "-" : ogrenci.TCKimlik)</td>
+                                            <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
+                                            <td class="text-center">
+                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("T.C. Kimlik No"))
                                                 {
                                                     <span class="badge bg-danger">✗ Uyuşmuyor</span>
                                                 }
@@ -235,9 +250,16 @@
                                         <tr>
                                             <td class="fw-semibold">Hesaplanan Staj Süresi</td>
                                             <td>@Model.HesaplanmısStajGunSayısı İş Günü</td>
-                                            <td>Resmi tatiller ve haftalık günler düşüldü</td>
+                                            <td>Resmi tatiller düşüldü ve belgeyle karşılaştırıldı</td>
                                             <td class="text-center">
-                                                <span class="badge bg-success">✓ Kurala Uygun</span>
+                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Hesaplanan staj gün sayısı"))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-success">✓ Eşleşti</span>
+                                                }
                                             </td>
                                         </tr>
                                     </tbody>

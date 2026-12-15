@@ -6,7 +6,7 @@ using BCrypt.Net;
 
 namespace Lab3_proje.Models.Entities
 {
-    public class User
+    public abstract class User
     {
         public int Id { get; set; }
         [Required(ErrorMessage = "İsim Girmek Zorunludur")]
@@ -24,11 +24,9 @@ namespace Lab3_proje.Models.Entities
         public int FailedLoginAttempts { get; private set; } = 0;
         public bool KilitlendiMi { get; set; } = false;
         public DateTime? LockoutEndTime { get; set; }
-        public string Role { get; set; } = "ROLE_STUDENT";
-
+        public string Role { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; } = DateTime.Now;
-        public virtual OgrenciDetay? OgrenciDetay { get; set; }
         // Şifreyi BCrypt ile güvenli hash'e çeviren metot
         public void SifreyiHashle(string password)
         {

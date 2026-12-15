@@ -28,11 +28,11 @@ namespace Lab3_proje.Controllers
         // Tüm staj başvurularını listeler ve filtreler
         public async Task<IActionResult> Index(string? arama, string? statuFiltre)
         {
-            var sorgu = _context.StajBasvurulari.Include(b => b.User).AsQueryable();
+            var sorgu = _context.StajBasvurulari.Include(b => b.Ogrenci).AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(arama))
             {
-                sorgu = sorgu.Where(b => b.User!.Name.Contains(arama) || b.DosyaAdi.Contains(arama));
+                sorgu = sorgu.Where(b => b.Ogrenci!.Name.Contains(arama) || b.DosyaAdi.Contains(arama));
             }
 
             if (!string.IsNullOrWhiteSpace(statuFiltre))
@@ -48,7 +48,7 @@ namespace Lab3_proje.Controllers
         public async Task<IActionResult> Tamamlananlar()
         {
             var liste = await _context.StajBasvurulari
-                .Include(b => b.User)
+                .Include(b => b.Ogrenci)
                 .Where(b => b.Statu == "Tamamlandi")
                 .ToListAsync();
 
@@ -61,8 +61,7 @@ namespace Lab3_proje.Controllers
         public async Task<IActionResult> BasvuruRaporu(int id)
         {
             var basvuru = await _context.StajBasvurulari
-                .Include(b => b.User)
-                .ThenInclude(u => u!.OgrenciDetay)
+                .Include(b => b.Ogrenci)
                 .FirstOrDefaultAsync(b => b.Id == id);
 
             if (basvuru == null)
@@ -78,8 +77,7 @@ namespace Lab3_proje.Controllers
         public async Task<IActionResult> Ek17(int id)
         {
             var basvuru = await _context.StajBasvurulari
-                .Include(b => b.User)
-                .ThenInclude(u => u!.OgrenciDetay)
+                .Include(b => b.Ogrenci)
                 .FirstOrDefaultAsync(b => b.Id == id);
 
             if (basvuru == null)
@@ -160,19 +158,14 @@ namespace Lab3_proje.Controllers
                             }
 
                             // Aynı e-posta veya öğrenci no yoksa ekle
-                            if (!_context.Users.Any(u => u.Email == email || u.UserName == ogrNo))
+                            if (!_context.Ogrenciler.Any(u => u.Email == email || u.UserName == ogrNo))
                             {
-                                var yeniOgrenci = new User
+                                var yeniOgrenci = new Ogrenci
                                 {
                                     Name = adSoyad,
                                     UserName = ogrNo,
                                     Email = email,
-                                    Role = "ROLE_STUDENT"
-                                };
-                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
-
-                                var detay = new OgrenciDetay
-                                {
+                                    Role = "ROLE_STUDENT",
                                     TCKimlik = tc,
                                     Uyruk = uyruk,
                                     OgrenciNo = ogrNo,
@@ -184,9 +177,9 @@ namespace Lab3_proje.Controllers
                                     TelefonNumarası = tel,
                                     SaglikYardimStatüsü = saglik
                                 };
+                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
 
-                                yeniOgrenci.OgrenciDetay = detay;
-                                _context.Users.Add(yeniOgrenci);
+                                _context.Ogrenciler.Add(yeniOgrenci);
                             }
                         }
                         // 7 Sütunlu Basit Format (Geriye Dönük Uyumluluk)
@@ -200,28 +193,23 @@ namespace Lab3_proje.Controllers
                             var tel = sutunlar[5].Trim();
                             var email = sutunlar[6].Trim();
 
-                            if (!_context.Users.Any(u => u.Email == email || u.UserName == ogrNo))
+                            if (!_context.Ogrenciler.Any(u => u.Email == email || u.UserName == ogrNo))
                             {
-                                var yeniOgrenci = new User
+                                var yeniOgrenci = new Ogrenci
                                 {
                                     Name = adSoyad,
                                     UserName = ogrNo,
                                     Email = email,
-                                    Role = "ROLE_STUDENT"
-                                };
-                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
-
-                                var detay = new OgrenciDetay
-                                {
+                                    Role = "ROLE_STUDENT",
                                     TCKimlik = tc,
                                     Uyruk = uyruk,
                                     OgrenciNo = ogrNo,
                                     OkuduguBolum = bolum,
                                     TelefonNumarası = tel
                                 };
+                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
 
-                                yeniOgrenci.OgrenciDetay = detay;
-                                _context.Users.Add(yeniOgrenci);
+                                _context.Ogrenciler.Add(yeniOgrenci);
                             }
                         }
                     }
