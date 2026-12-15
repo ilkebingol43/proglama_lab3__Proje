@@ -28,19 +28,45 @@ namespace Lab3_proje.Controllers
         // Tüm staj başvurularını listeler ve filtreler
         public async Task<IActionResult> Index(string? arama, string? statuFiltre)
         {
-            var sorgu = _context.StajBasvurulari.Include(b => b.User).AsQueryable();
+            var sorgu = _context.StajBasvurulari
+                .Include(b => b.User)
+                .AsQueryable();
 
-            if (!string.IsNullOrWhiteSpace(arama))
-            {
-                sorgu = sorgu.Where(b => b.User!.Name.Contains(arama) || b.DosyaAdi.Contains(arama));
-            }
-
+            // Durum filtresini veritabanında uygula.
             if (!string.IsNullOrWhiteSpace(statuFiltre))
             {
                 sorgu = sorgu.Where(b => b.Statu == statuFiltre);
             }
 
-            var basvurular = await sorgu.OrderByDescending(b => b.YuklemeTarihi).ToListAsync();
+            var basvurular = await sorgu
+                .OrderByDescending(b => b.YuklemeTarihi)
+                .ToListAsync();
+
+            // İsim ve dosya adında Türkçe büyük/küçük harf duyarsız arama.
+            if (!string.IsNullOrWhiteSpace(arama))
+            {
+                var arananMetin = arama.Trim();
+
+                var turkceKarsilastirma =
+                    System.Globalization.CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
+
+                basvurular = basvurular
+                    .Where(b =>
+                        turkceKarsilastirma.IndexOf(
+                            b.User?.Name ?? string.Empty,
+                            arananMetin,
+                            System.Globalization.CompareOptions.IgnoreCase
+                        ) >= 0
+                        ||
+                        turkceKarsilastirma.IndexOf(
+                            b.DosyaAdi ?? string.Empty,
+                            arananMetin,
+                            System.Globalization.CompareOptions.IgnoreCase
+                        ) >= 0
+                    )
+                    .ToList();
+            }
+
             return View(basvurular);
         }
 
