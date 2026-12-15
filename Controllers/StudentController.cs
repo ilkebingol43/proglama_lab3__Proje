@@ -44,6 +44,73 @@ namespace Lab3_proje.Controllers
             return View(sonBasvuru);
         }
 
+        // Öğrencinin kendi profil bilgilerini (Ad Soyad, Öğrenci No, Bölüm, E-posta) güncellemesini sağlar
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BilgileriGuncelle(string name, string ogrenciNo, string? okuduguBolum, string email)
+        {
+            int ogrenciId = GetCurrentUserId();
+            var ogrenci = await _context.Ogrenciler.FirstOrDefaultAsync(o => o.Id == ogrenciId);
+
+            if (ogrenci == null)
+            {
+                TempData["Hata"] = "Öğrenci kaydı bulunamadı.";
+                return RedirectToAction("Index");
+            }
+
+            string yeniAd = (name ?? string.Empty).Trim();
+            string yeniOgrNo = (ogrenciNo ?? string.Empty).Trim();
+            string yeniBolum = (okuduguBolum ?? string.Empty).Trim();
+            string yeniEmail = (email ?? string.Empty).Trim();
+
+            var kurallar = new Kurallar();
+            var tempOgrenci = new Ogrenci { Name = yeniAd, Email = yeniEmail };
+
+            if (!kurallar.IsimKontrol(tempOgrenci))
+            {
+                TempData["Hata"] = "Ad Soyad sadece harflerden oluşmalı ve 2-50 karakter arasında olmalıdır.";
+                return RedirectToAction("Index");
+            }
+
+            if (string.IsNullOrWhiteSpace(yeniOgrNo) || !yeniOgrNo.All(char.IsDigit))
+            {
+                TempData["Hata"] = "Öğrenci numarası sadece rakamlardan oluşmalıdır.";
+                return RedirectToAction("Index");
+            }
+
+            if (!kurallar.EpostaKontrol(tempOgrenci))
+            {
+                TempData["Hata"] = "Lütfen geçerli bir e-posta adresi giriniz.";
+                return RedirectToAction("Index");
+            }
+
+            string normOgrNo = yeniOgrNo.ToLower();
+            string normEmail = yeniEmail.ToLower();
+
+            if (await _context.Ogrenciler.AnyAsync(o => o.Id != ogrenciId && (o.UserName.ToLower() == normOgrNo || o.OgrenciNo.ToLower() == normOgrNo)))
+            {
+                TempData["Hata"] = $"'{yeniOgrNo}' öğrenci numarası başka bir öğrenci tarafından kullanılıyor.";
+                return RedirectToAction("Index");
+            }
+
+            if (await _context.Ogrenciler.AnyAsync(o => o.Id != ogrenciId && o.Email.ToLower() == normEmail))
+            {
+                TempData["Hata"] = "Bu e-posta adresi başka bir öğrenci tarafından kullanılıyor.";
+                return RedirectToAction("Index");
+            }
+
+            ogrenci.BoslukTemizle(yeniAd);
+            ogrenci.UserName = yeniOgrNo;
+            ogrenci.OgrenciNo = yeniOgrNo;
+            ogrenci.OkuduguBolum = yeniBolum;
+            ogrenci.Email = yeniEmail;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Mesaj"] = "Öğrenci bilgileriniz başarıyla güncellendi.";
+            return RedirectToAction("Index");
+        }
+
 
 
         // Evrak yükleme ekranını açar (Giriş yapan öğrencinin kayıtlı bilgilerini ön doldurur)
@@ -171,7 +238,7 @@ namespace Lab3_proje.Controllers
             for (var tarih = model.StajBaslangicTarihi.Date; tarih <= model.StajBitisTarihi.Date; tarih = tarih.AddDays(1))
             {
                 string gunAdi = tarih.ToString("dddd", kultur);
-                if (model.SecilenGunler.Contains(gunAdi))
+                if (model.SecilenGunler.Any(g => string.Equals(g, gunAdi, StringComparison.OrdinalIgnoreCase)))
                 {
                     if (ResmiTatilServisi.TatilMi(tarih, out _))
                     {
@@ -611,15 +678,17 @@ namespace Lab3_proje.Controllers
             return sb.ToString();
         }
 
-        // Türkçe karakter ve boşluk toleransı için normalizasyon
+        // Türkçe karakter ve büyük/küçük harf duyarsız normalizasyon
         private static string MetinNormallestir(string? metin)
         {
             if (string.IsNullOrWhiteSpace(metin)) return string.Empty;
-            return metin.ToLowerInvariant()
+            return metin
+                .Replace("İ", "i")
+                .Replace("I", "i")
+                .Replace("ı", "i")
+                .ToLowerInvariant()
                 .Replace('ç', 'c')
                 .Replace('ğ', 'g')
-                .Replace('ı', 'i')
-                .Replace('i', 'i')
                 .Replace('ö', 'o')
                 .Replace('ş', 's')
                 .Replace('ü', 'u')

@@ -14,13 +14,15 @@ namespace Lab3_proje.Services.Validation
             string girdi = veri?.ToString() ?? string.Empty;
             string[] parcalar = girdi.Split('|');
             string TcNo = parcalar[0].Trim();
-            string uyruk = parcalar.Length > 1 ? parcalar[1].Trim().ToLower() : "TC";
+            string uyruk = parcalar.Length > 1
+                ? parcalar[1].Trim().Replace("İ", "i").Replace("I", "i").Replace("ı", "i").ToLowerInvariant()
+                : "tc";
 
 
             if (string.IsNullOrWhiteSpace(TcNo))  // boşlukları kontrol eder
             {
                 hataMesaji = "Kimlik Numarası boş bırakılamaz";
-
+                return false;
             }
 
             if (!TcNo.All(char.IsDigit)) // tcNo rakam mı onları kontrol eder 
@@ -37,7 +39,7 @@ namespace Lab3_proje.Services.Validation
             }
 
 
-            if (uyruk == "YABANCI") // uyrugu KOntrol eder
+            if (uyruk == "yabanci") // uyrugu büyük/küçük harf duyarsız kontrol eder
             {
                 if(!TcNo.StartsWith("99")) //tcNo 99 ile başlamıyorsa hata
                 {
@@ -53,6 +55,7 @@ namespace Lab3_proje.Services.Validation
                 if (TcNo.StartsWith("0")) // tcNı 0 ile başlıyamaz
                 {
                     hataMesaji = "Tc kimlik Numarası 0 ile başlayamaz";
+                    return false;
                 }
             }
 

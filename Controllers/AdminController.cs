@@ -32,7 +32,8 @@ namespace Lab3_proje.Controllers
 
             if (!string.IsNullOrWhiteSpace(arama))
             {
-                sorgu = sorgu.Where(b => b.Ogrenci!.Name.Contains(arama) || b.DosyaAdi.Contains(arama));
+                string aranan = arama.Trim().ToLower();
+                sorgu = sorgu.Where(b => b.Ogrenci!.Name.ToLower().Contains(aranan) || b.DosyaAdi.ToLower().Contains(aranan));
             }
 
             if (!string.IsNullOrWhiteSpace(statuFiltre))
@@ -157,8 +158,10 @@ namespace Lab3_proje.Controllers
                                 continue;
                             }
 
-                            // Aynı e-posta veya öğrenci no yoksa ekle
-                            if (!_context.Ogrenciler.Any(u => u.Email == email || u.UserName == ogrNo))
+                            // Aynı e-posta veya öğrenci no yoksa ekle (büyük/küçük harf duyarsız)
+                            string normEmail12 = email.ToLower();
+                            string normOgrNo12 = ogrNo.ToLower();
+                            if (!_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail12 || u.UserName.ToLower() == normOgrNo12))
                             {
                                 var yeniOgrenci = new Ogrenci
                                 {
@@ -193,7 +196,9 @@ namespace Lab3_proje.Controllers
                             var tel = sutunlar[5].Trim();
                             var email = sutunlar[6].Trim();
 
-                            if (!_context.Ogrenciler.Any(u => u.Email == email || u.UserName == ogrNo))
+                            string normEmail7 = email.ToLower();
+                            string normOgrNo7 = ogrNo.ToLower();
+                            if (!_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail7 || u.UserName.ToLower() == normOgrNo7))
                             {
                                 var yeniOgrenci = new Ogrenci
                                 {

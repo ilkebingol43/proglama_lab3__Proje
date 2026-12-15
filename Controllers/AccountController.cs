@@ -53,11 +53,19 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
+            // Öğrenci numarası sadece rakamlardan oluşmalıdır
+            string ogrenciNo = (model.UserName ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(ogrenciNo) || !ogrenciNo.All(char.IsDigit))
+            {
+                ViewBag.Hata = "Öğrenci numarası sadece rakamlardan oluşmalıdır!";
+                return View(model);
+            }
+
             // Kurallar sınıfı için geçici Ogrenci nesnesi
             var tempUser = new Ogrenci
             {
                 Name = model.Name,
-                UserName = model.UserName,
+                UserName = ogrenciNo,
                 Email = model.Email,
                 Password = model.Password
             };
@@ -83,16 +91,19 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
-            // Kullanıcı Aynı e posta ile kayıt olmaması için bir kontrol
-            if (_context.Ogrenciler.Any(u => u.Email.ToLower() == model.Email.ToLower()))
+            // Kullanıcı Aynı e posta ile kayıt olmaması için bir kontrol (büyük/küçük harf duyarsız)
+            string normEmail = model.Email.Trim().ToLower();
+            string normUserName = model.UserName.Trim().ToLower();
+
+            if (_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail))
             {
                 ViewBag.Hata = "Bu e-posta adresiyle zaten kayıtlı bir hesap bulunmaktadır!";
                 return View(model);
             }
-            // Kullanıcı Aynı UserName ile kayıt olmaması için bir kontrol 
-            if (_context.Ogrenciler.Any(u => u.UserName.ToLower() == model.UserName.ToLower()))
+            // Kullanıcı Aynı Öğrenci Numarası ile kayıt olmaması için bir kontrol
+            if (_context.Ogrenciler.Any(u => u.UserName.ToLower() == normUserName || u.OgrenciNo.ToLower() == normUserName))
             {
-                ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış! Başka bir kullanıcı adı seçin.";
+                ViewBag.Hata = $"'{ogrenciNo}' öğrenci numarası zaten kayıtlı!";
                 return View(model);
             }
 
@@ -100,9 +111,9 @@ namespace Lab3_proje.Controllers
             var newUser = new Ogrenci
             {
                 Name = model.Name,
-                UserName = model.UserName,
-                OgrenciNo = model.UserName,
-                Email = model.Email,
+                UserName = ogrenciNo,
+                OgrenciNo = ogrenciNo,
+                Email = model.Email.Trim(),
                 Role = "ROLE_STUDENT"
             };
 
@@ -128,7 +139,7 @@ namespace Lab3_proje.Controllers
             // Okuldan alınan özel yönetici güvenlik kodu
             const string GECERLI_ADMIN_KODU = "kou";
 
-            if (string.IsNullOrWhiteSpace(model.YoneticiKodu) || model.YoneticiKodu.Trim() != GECERLI_ADMIN_KODU)
+            if (string.IsNullOrWhiteSpace(model.YoneticiKodu) || !string.Equals(model.YoneticiKodu.Trim(), GECERLI_ADMIN_KODU, StringComparison.OrdinalIgnoreCase))
             {
                 ViewBag.Hata = "Geçersiz Yönetici Özel Kodu! Yalnızca okul yetkilileri admin hesabı oluşturabilir.";
                 return View(model);
@@ -139,15 +150,18 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
-            // kullanıcı adı kontrolü
-            if (_context.Admins.Any(u => u.UserName == model.UserName))
+            string normAdminUser = model.UserName.Trim().ToLower();
+            string normAdminEmail = model.Email.Trim().ToLower();
+
+            // kullanıcı adı kontrolü (büyük/küçük harf duyarsız)
+            if (_context.Admins.Any(u => u.UserName.ToLower() == normAdminUser))
             {
                 ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış! Başka bir kullanıcı adı seçin.";
                 return View(model);
             }
 
-            // eposta kontrolü
-            if (_context.Admins.Any(u => u.Email == model.Email))
+            // eposta kontrolü (büyük/küçük harf duyarsız)
+            if (_context.Admins.Any(u => u.Email.ToLower() == normAdminEmail))
             {
                 ViewBag.Hata = "Bu e-posta adresiyle zaten kayıtlı bir hesap var!";
                 return View(model);
@@ -212,8 +226,10 @@ namespace Lab3_proje.Controllers
                 return View(model);
 
             
+            string girisBilgisi = (model.UsernameOrEmail ?? string.Empty).Trim().ToLower();
+
             var user = _context.Ogrenciler.FirstOrDefault(u =>
-                u.UserName == model.UsernameOrEmail || u.Email == model.UsernameOrEmail);
+                u.UserName.ToLower() == girisBilgisi || u.Email.ToLower() == girisBilgisi);
 
             if (user == null)
             {
@@ -281,9 +297,11 @@ namespace Lab3_proje.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            // Sadece Admins tablosunda ara
+            // Sadece Admins tablosunda ara (büyük/küçük harf duyarsız)
+            string adminGiris = (model.UsernameOrEmail ?? string.Empty).Trim().ToLower();
+
             var user = _context.Admins.FirstOrDefault(u =>
-                u.UserName == model.UsernameOrEmail || u.Email == model.UsernameOrEmail);
+                u.UserName.ToLower() == adminGiris || u.Email.ToLower() == adminGiris);
 
             if (user == null)
             {
@@ -344,13 +362,16 @@ namespace Lab3_proje.Controllers
         [HttpPost]
         public IActionResult Register(Ogrenci model)
         {
-            if (_context.Ogrenciler.Any(u => u.UserName == model.UserName))
+            string normUser = (model.UserName ?? string.Empty).Trim().ToLower();
+            string normMail = (model.Email ?? string.Empty).Trim().ToLower();
+
+            if (_context.Ogrenciler.Any(u => u.UserName.ToLower() == normUser))
             {
                 ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış!";
                 return View(model);
             }
 
-            if (_context.Ogrenciler.Any(u => u.Email == model.Email))
+            if (_context.Ogrenciler.Any(u => u.Email.ToLower() == normMail))
             {
                 ViewBag.Hata = "Bu e-posta adresiyle kayıtlı bir hesap var!";
                 return View(model);
