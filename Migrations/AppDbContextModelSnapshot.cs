@@ -163,11 +163,40 @@ namespace Lab3_proje.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("GoogleFormGonderildiMi")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("GoogleFormGonderimTarihi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GoogleFormHataMesaji")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GoogleFormUrl")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("HesaplanmısStajGunSayısı")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("KurumAdi")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MuhendisMezuniyetBolumu")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MuhendisSayisi")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OcrSonucJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("OgrenciId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("OgretimYili")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("SecilenHaftalikGunler")
                         .IsRequired()
@@ -180,6 +209,10 @@ namespace Lab3_proje.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Statu")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Yariyil")
                         .IsRequired()
                         .HasColumnType("TEXT");
 

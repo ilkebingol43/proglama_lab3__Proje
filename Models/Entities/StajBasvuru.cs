@@ -27,5 +27,19 @@ namespace Lab3_proje.Models.Entities
         public string SecilenHaftalikGunler { get; set; } = string.Empty;
         public int HesaplanmısStajGunSayısı { get; set; } = 0;
         public bool DuzenlenebilirMi => Statu != "Tamamlandi";
+
+        // Ek-17 ve Kurum / Dönem Bilgileri
+        public string KurumAdi { get; set; } = string.Empty;
+        public string OgretimYili { get; set; } = string.Empty;
+        public string Yariyil { get; set; } = string.Empty;
+        public int MuhendisSayisi { get; set; } = 1;
+        public string? MuhendisMezuniyetBolumu { get; set; }
+        // Google Form Otomatik Doldurma Alanları (Bölüm 4.6)
+        public string? GoogleFormUrl { get; set; }
+        public bool GoogleFormGonderildiMi { get; set; } = false;
+        public DateTime? GoogleFormGonderimTarihi { get; set; }
+        public string? GoogleFormHataMesaji { get; set; }
+        
+        public string? OcrSonucJson { get; set; }
     }
 }

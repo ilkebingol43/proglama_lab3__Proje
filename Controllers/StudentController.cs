@@ -496,7 +496,13 @@ namespace Lab3_proje.Controllers
                 StajBitisTarihi = model.StajBitisTarihi,
                 SecilenHaftalikGunler = string.Join(",", model.SecilenGunler),
                 HesaplanmısStajGunSayısı = hesaplananGun,
-                raporMesajı = raporMesaji
+                raporMesajı = raporMesaji,
+                KurumAdi = model.KurumAdi.Trim(),
+                OgretimYili = model.OgretimYili.Trim(),
+                Yariyil = model.Yariyil.Trim(),
+                MuhendisSayisi = model.MuhendisSayisi,
+                MuhendisMezuniyetBolumu = model.MuhendisMezuniyetBolumu?.Trim(),
+                GoogleFormUrl = string.IsNullOrWhiteSpace(model.GoogleFormUrl) ? null : model.GoogleFormUrl.Trim()
             };
 
             _context.StajBasvurulari.Add(basvuru);
