@@ -1,0 +1,70 @@
+﻿@model Lab3_proje.Models.ViewModels.OcrDenemeViewModel
+
+@{
+    ViewData["Title"] = "OCR Denemesi";
+}
+
+<div class="container py-4">
+    <h2>OCR Denemesi</h2>
+
+    <p class="text-muted">
+        JPEG veya PNG görselindeki metni okuyun.
+        Görsel, işlem sırasında Google Cloud Vision'a gönderilir.
+        En fazla 5 MB yükleyebilirsiniz.
+    </p>
+
+    <form asp-controller="Ocr"
+          asp-action="Deneme"
+          method="post"
+          enctype="multipart/form-data">
+
+        <div asp-validation-summary="ModelOnly"
+             class="text-danger mb-3"></div>
+
+        <div class="mb-3">
+            <label asp-for="Dosya" class="form-label">
+                Okunacak görsel
+            </label>
+
+            <input asp-for="Dosya"
+                   type="file"
+                   accept=".jpg,.jpeg,.png"
+                   class="form-control"
+                   required />
+
+            <span asp-validation-for="Dosya"
+                  class="text-danger"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Metni Oku
+        </button>
+
+        <a asp-controller="Admin"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Admin Paneline Dön
+        </a>
+    </form>
+
+    @if (Model.IslemTamamlandi)
+    {
+        <div class="card mt-4">
+            <div class="card-header">Okunan Metin</div>
+
+            <div class="card-body">
+                @if (string.IsNullOrWhiteSpace(Model.OkunanMetin))
+                {
+                    <p class="mb-0">
+                        İstek tamamlandı ancak görselde metin bulunamadı.
+                    </p>
+                }
+                else
+                {
+                    <pre class="mb-0"
+                         style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.OkunanMetin</pre>
+                }
+            </div>
+        </div>
+    }
+</div>

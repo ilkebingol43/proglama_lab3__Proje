@@ -11,6 +11,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
+builder.Services.AddScoped<Lab3_proje.Services.Ocr.GoogleOcrServisi>();
+
 
 // Cookie Tabanlı Kimlik Doğrulama Servisi
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme) //kullanıcının giriş yapacağı siteyi kontrol aldık
