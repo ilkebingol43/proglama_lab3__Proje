@@ -19,6 +19,14 @@ namespace Lab3_proje.Models.Entities
         public DateTime YuklemeTarihi { get; set; } = DateTime.Now;
         public string Statu { get; set; } = "Yuklendi";
         public string? raporMesajı { get; set; }
+        public string? OcrMetni { get; set; }
+
+        // null: Bu başvuruda OCR çalıştırılmadı.
+        public string? OcrDurumu { get; set; }
+
+        public string? OcrHataMesaji { get; set; }
+        public DateTime? OcrIslemTarihi { get; set; }
+
 
         public DateTime StajBaslangicTarihi { get; set; }
 

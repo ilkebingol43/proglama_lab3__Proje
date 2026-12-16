@@ -98,4 +98,51 @@
             }
         </div>
     </div>
+    <div class="card shadow-sm mt-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">OCR Sonucu</h5>
+        </div>
+
+        <div class="card-body">
+            @if (Model.OcrDurumu == null)
+            {
+                <p class="text-muted mb-0">
+                    Bu başvuru için kayıtlı OCR işlemi bulunmuyor.
+                </p>
+            }
+            else
+            {
+                <p>
+                    <strong>Durum:</strong>
+                    @(Model.OcrDurumu switch
+                    {
+                        "Basarili" => "Metin okundu",
+                        "MetinBulunamadi" => "Metin bulunamadı",
+                        "Basarisiz" => "İşlem başarısız",
+                        _ => Model.OcrDurumu
+                    })
+                </p>
+
+                <p>
+                    <strong>İşlem tarihi:</strong>
+                    @(Model.OcrIslemTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                </p>
+
+                @if (!string.IsNullOrWhiteSpace(Model.OcrHataMesaji))
+                {
+                    <div class="alert alert-warning">
+                        @Model.OcrHataMesaji
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(Model.OcrMetni))
+                {
+                    <h6>Belgeden okunan metin</h6>
+
+                    <pre class="border rounded p-3 bg-light"
+                         style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.OcrMetni</pre>
+                }
+            }
+        </div>
+    </div>
 </div>

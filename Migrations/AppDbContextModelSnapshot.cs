@@ -191,6 +191,18 @@ namespace Lab3_proje.Migrations
                     b.Property<string>("OcrSonucJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OcrDurumu")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OcrHataMesaji")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("OcrIslemTarihi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OcrMetni")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("OgrenciId")
                         .HasColumnType("INTEGER");
 

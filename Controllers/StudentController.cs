@@ -11,6 +11,7 @@ using Lab3_proje.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Lab3_proje.Services.Validation;
 using Lab3_proje.Services;
+using Lab3_proje.Services.Ocr;
 
 namespace Lab3_proje.Controllers
 {
@@ -19,11 +20,17 @@ namespace Lab3_proje.Controllers
     public class StudentController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly GoogleOcrServisi _ocrServisi;
+        private readonly ILogger<StudentController> _logger;
 
-        // constructor
-        public StudentController(AppDbContext context)
+        public StudentController(
+            AppDbContext context,
+            GoogleOcrServisi ocrServisi,
+            ILogger<StudentController> logger)
         {
             _context = context;
+            _ocrServisi = ocrServisi;
+            _logger = logger;
         }
 
 
@@ -263,7 +270,97 @@ namespace Lab3_proje.Controllers
 
             // Belgeden metin tarama (DOCX ve PDF sıkıştırma çözme desteği)
             string tarananMetin = string.Empty;
-            if (uzanti == ".docx")
+            string? ocrDurumu = null;
+            string? ocrHataMesaji = null;
+            DateTime? ocrIslemTarihi = null;
+
+            bool gorselMi = uzanti == ".jpg" ||
+                            uzanti == ".jpeg" ||
+                            uzanti == ".png";
+
+            if (gorselMi)
+            {
+                if (model.BelgeDosyasi.Length > 5 * 1024 * 1024)
+                {
+                    ModelState.AddModelError(
+                        "",
+                        "OCR için görsel en fazla 5 MB olmalıdır.");
+
+                    return View(model);
+                }
+
+                using var bellek = new MemoryStream();
+                await model.BelgeDosyasi.CopyToAsync(
+                    bellek,
+                    HttpContext.RequestAborted);
+
+                var icerik = bellek.ToArray();
+
+                bool jpegMi = icerik.Length >= 3 &&
+                              icerik[0] == 0xFF &&
+                              icerik[1] == 0xD8 &&
+                              icerik[2] == 0xFF;
+
+                byte[] pngImzasi =
+                {
+        0x89, 0x50, 0x4E, 0x47,
+        0x0D, 0x0A, 0x1A, 0x0A
+    };
+
+                bool pngMi = icerik.AsSpan().StartsWith(pngImzasi);
+
+                bool formatUyumlu =
+                    (uzanti == ".png" && pngMi) ||
+                    ((uzanti == ".jpg" || uzanti == ".jpeg") && jpegMi);
+
+                if (!formatUyumlu)
+                {
+                    ModelState.AddModelError(
+                        "",
+                        "Görselin içeriği dosya uzantısıyla uyuşmuyor.");
+
+                    return View(model);
+                }
+
+                using var zamanAsimi =
+                    CancellationTokenSource.CreateLinkedTokenSource(
+                        HttpContext.RequestAborted);
+
+                zamanAsimi.CancelAfter(TimeSpan.FromSeconds(60));
+
+                try
+                {
+                    tarananMetin = await _ocrServisi.MetniOkuAsync(
+                        icerik,
+                        zamanAsimi.Token);
+
+                    ocrDurumu = string.IsNullOrWhiteSpace(tarananMetin)
+                        ? "MetinBulunamadi"
+                        : "Basarili";
+                }
+                catch (Exception) when (
+                    HttpContext.RequestAborted.IsCancellationRequested)
+                {
+                    // Tarayıcı isteği kesildiyse kayıt işlemine devam etme.
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    ocrDurumu = "Basarisiz";
+                    ocrHataMesaji = zamanAsimi.IsCancellationRequested
+                        ? "OCR işlemi süre sınırını aştı."
+                        : "Belge okunamadı. OCR bağlantısı kontrol edilmelidir.";
+
+                    _logger.LogError(
+                        ex,
+                        "Öğrenci başvurusunda OCR işlemi başarısız oldu.");
+                }
+                finally
+                {
+                    ocrIslemTarihi = DateTime.Now;
+                }
+            }
+            else if (uzanti == ".docx")
             {
                 try
                 {
@@ -311,20 +408,26 @@ namespace Lab3_proje.Controllers
 
             var uyusmazliklar = new List<string>();
 
-            if (ogrenci != null)
+            if (ogrenci != null && !string.IsNullOrWhiteSpace(tarananMetin))
             {
                 string normBelge = MetinNormallestir(tarananMetin);
+
                 string dbAdSoyad = ogrenci.Name ?? string.Empty;
-                string dbOgrenciNo = !string.IsNullOrWhiteSpace(ogrenci.OgrenciNo) ? ogrenci.OgrenciNo : (ogrenci.UserName ?? string.Empty);
+                string dbOgrenciNo = !string.IsNullOrWhiteSpace(ogrenci.OgrenciNo)
+                    ? ogrenci.OgrenciNo
+                    : (ogrenci.UserName ?? string.Empty);
                 string dbTcKimlik = ogrenci.TCKimlik ?? string.Empty;
                 string dbEmail = ogrenci.Email ?? string.Empty;
 
-                // --- A) FORM BİLGİLERİ vs. VERİTABANI (Giriş Yapan Öğrenci) KARŞILAŞTIRMASI ---
-                if (!string.IsNullOrWhiteSpace(dbAdSoyad) && !string.IsNullOrWhiteSpace(model.OgrenciAdiSoyadi))
+                // Form bilgilerini giriş yapan öğrenciyle karşılaştır.
+                if (!string.IsNullOrWhiteSpace(dbAdSoyad) &&
+                    !string.IsNullOrWhiteSpace(model.OgrenciAdiSoyadi))
                 {
-                    if (MetinNormallestir(model.OgrenciAdiSoyadi) != MetinNormallestir(dbAdSoyad))
+                    if (MetinNormallestir(model.OgrenciAdiSoyadi) !=
+                        MetinNormallestir(dbAdSoyad))
                     {
-                        uyusmazliklar.Add("Öğrenci adı formda giriş yapan öğrenciyle uyuşmuyor");
+                        uyusmazliklar.Add(
+                            "Öğrenci adı formda giriş yapan öğrenciyle uyuşmuyor");
                     }
                 }
 
@@ -464,18 +567,43 @@ namespace Lab3_proje.Controllers
             }
 
             // Teslime Hazır Olup Olmadığına Karar Verme ve Statü Belirleme
-            string belirlenenStatu = "Onaylandi";
-            string raporMesaji = string.Empty;
+            string belirlenenStatu;
+            string raporMesaji;
 
-            if (uyusmazliklar.Count > 0)
+            if (ogrenci == null)
+            {
+                return Unauthorized();
+            }
+
+            if (gorselMi && ocrDurumu == "Basarisiz")
+            {
+                belirlenenStatu = "Inceleniyor";
+                raporMesaji =
+                    "OCR teknik bir hata nedeniyle tamamlanamadı. " +
+                    "Başvuru otomatik onaylanmadı; yönetici incelemesi gerekiyor.";
+            }
+            else if (string.IsNullOrWhiteSpace(tarananMetin))
+            {
+                belirlenenStatu = "Inceleniyor";
+                raporMesaji =
+                    "Belgeden metin çıkarılamadı. " +
+                    "Belgenin okunabilirliği yönetici tarafından incelenmelidir.";
+            }
+            else if (uyusmazliklar.Count > 0)
             {
                 belirlenenStatu = "Hatali_Eksik";
-                raporMesaji = $"✗ Belge Teslime Hazır Değil: [Uyuşmazlıklar: {string.Join(", ", uyusmazliklar)}]. Dönem: {model.OgretimYili} {model.Yariyil}";
+                raporMesaji =
+                    "Ön kontrolde tespit edilen uyuşmazlıklar: " +
+                    string.Join("; ", uyusmazliklar) +
+                    $". Dönem: {model.OgretimYili} {model.Yariyil}";
             }
             else
             {
-                belirlenenStatu = "Onaylandi";
-                raporMesaji = $"✓ Belge Teslime Hazır: Belgedeki öğrenci bilgileri ve staj tarihleri form verileriyle tam olarak uyuşmaktadır. Dönem: {model.OgretimYili} {model.Yariyil}";
+                belirlenenStatu = "Inceleniyor";
+                raporMesaji =
+                    "Metin okundu ve mevcut ön kontrollerde uyuşmazlık bulunmadı. " +
+                    "Bu sonuç tüm belge alanlarının doğrulandığı anlamına gelmez. " +
+                    "Yönetici incelemesi bekleniyor.";
             }
 
             // Dosyayı wwwroot/uploads klasörüne kaydetme
@@ -512,7 +640,11 @@ namespace Lab3_proje.Controllers
                 Yariyil = model.Yariyil.Trim(),
                 MuhendisSayisi = model.MuhendisSayisi,
                 MuhendisMezuniyetBolumu = model.MuhendisMezuniyetBolumu?.Trim(),
-                GoogleFormUrl = string.IsNullOrWhiteSpace(model.GoogleFormUrl) ? null : model.GoogleFormUrl.Trim()
+                GoogleFormUrl = string.IsNullOrWhiteSpace(model.GoogleFormUrl)? null: model.GoogleFormUrl.Trim(),
+                OcrMetni = gorselMi ? tarananMetin : null,
+                OcrDurumu = ocrDurumu,
+                OcrHataMesaji = ocrHataMesaji,
+                OcrIslemTarihi = ocrIslemTarihi
             };
 
             _context.StajBasvurulari.Add(basvuru);
@@ -526,7 +658,9 @@ namespace Lab3_proje.Controllers
             }
             else
             {
-                TempData["Mesaj"] = $"Ek-16 belgesi başarıyla doğrulandı ve teslime hazır olarak onaylandı. Hesaplanan staj süresi: {hesaplananGun} iş günü{tatilBilgisi}.";
+                TempData["Mesaj"] =
+                    $"Belgeniz kaydedildi ve incelemeye alındı. " +
+                    $"Hesaplanan staj süresi: {hesaplananGun} iş günü{tatilBilgisi}.";
             }
 
             return RedirectToAction("Index");
