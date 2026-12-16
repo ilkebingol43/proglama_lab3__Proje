@@ -8,13 +8,13 @@ namespace Lab3_proje.Data
         public static void SeedAdmin(AppDbContext context)
         {
             
-            if (context.Users.Any(u => u.UserName == "admin")) // Visual stdio her açılıp kapandığında admin  UserName alamıycak 
+            if (context.Admins.Any(a => a.UserName == "admin")) // Visual Studio her açılıp kapandığında admin tekrar eklenmeyecek
             {
                 return;
             }
 
-            // Sadece Sistem Yöneticisi  Hesabı Oluşturuyoruz
-            var adminUser = new User // kendi oluşturduğumuz sınıf 
+            // Sadece Sistem Yöneticisi Hesabı Oluşturuyoruz
+            var adminUser = new Admin
             {
                 Name = "Sistem Yoneticisi",
                 UserName = "admin",
@@ -26,7 +26,7 @@ namespace Lab3_proje.Data
             adminUser.SifreyiHashle("Admin123!");
 
             // Veritabanına ekle ve kaydet
-            context.Users.Add(adminUser); // admin user verı tabanına ekle
+            context.Admins.Add(adminUser); // admin veritabanına ekle
             context.SaveChanges();
         }
     }

@@ -10,6 +10,7 @@ using Lab3_proje.Models.Entities;
 using Lab3_proje.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Lab3_proje.Services.Validation;
+using Lab3_proje.Services;
 
 namespace Lab3_proje.Controllers
 {
@@ -30,31 +31,97 @@ namespace Lab3_proje.Controllers
         //ogrenci ana sayfası
         public async Task<IActionResult> Index()
         {
-            int userId = GetCurrentUserId();
+            int ogrenciId = GetCurrentUserId();
 
-            var user = await _context.Users
-                .Include(u => u.OgrenciDetay)
-                .FirstOrDefaultAsync(u => u.Id == userId);
+            var ogrenci = await _context.Ogrenciler
+                .FirstOrDefaultAsync(o => o.Id == ogrenciId);
 
             var sonBasvuru = await _context.StajBasvurulari
-                .Where(b => b.UserId == userId)
+                .Where(b => b.OgrenciId == ogrenciId)
                 .OrderByDescending(b => b.YuklemeTarihi)
                 .FirstOrDefaultAsync();
 
-            ViewBag.Ogrenci = user;
+            ViewBag.Ogrenci = ogrenci;
             return View(sonBasvuru);
+        }
+
+        // Öğrencinin kendi profil bilgilerini (Ad Soyad, Öğrenci No, Bölüm, E-posta) güncellemesini sağlar
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BilgileriGuncelle(string name, string ogrenciNo, string? okuduguBolum, string email)
+        {
+            int ogrenciId = GetCurrentUserId();
+            var ogrenci = await _context.Ogrenciler.FirstOrDefaultAsync(o => o.Id == ogrenciId);
+
+            if (ogrenci == null)
+            {
+                TempData["Hata"] = "Öğrenci kaydı bulunamadı.";
+                return RedirectToAction("Index");
+            }
+
+            string yeniAd = (name ?? string.Empty).Trim();
+            string yeniOgrNo = (ogrenciNo ?? string.Empty).Trim();
+            string yeniBolum = (okuduguBolum ?? string.Empty).Trim();
+            string yeniEmail = (email ?? string.Empty).Trim();
+
+            var kurallar = new Kurallar();
+            var tempOgrenci = new Ogrenci { Name = yeniAd, Email = yeniEmail };
+
+            if (!kurallar.IsimKontrol(tempOgrenci))
+            {
+                TempData["Hata"] = "Ad Soyad sadece harflerden oluşmalı ve 2-50 karakter arasında olmalıdır.";
+                return RedirectToAction("Index");
+            }
+
+            if (string.IsNullOrWhiteSpace(yeniOgrNo) || !yeniOgrNo.All(char.IsDigit))
+            {
+                TempData["Hata"] = "Öğrenci numarası sadece rakamlardan oluşmalıdır.";
+                return RedirectToAction("Index");
+            }
+
+            if (!kurallar.EpostaKontrol(tempOgrenci))
+            {
+                TempData["Hata"] = "Lütfen geçerli bir e-posta adresi giriniz.";
+                return RedirectToAction("Index");
+            }
+
+            string normOgrNo = yeniOgrNo.ToLower();
+            string normEmail = yeniEmail.ToLower();
+
+            if (await _context.Ogrenciler.AnyAsync(o => o.Id != ogrenciId && (o.UserName.ToLower() == normOgrNo || o.OgrenciNo.ToLower() == normOgrNo)))
+            {
+                TempData["Hata"] = $"'{yeniOgrNo}' öğrenci numarası başka bir öğrenci tarafından kullanılıyor.";
+                return RedirectToAction("Index");
+            }
+
+            if (await _context.Ogrenciler.AnyAsync(o => o.Id != ogrenciId && o.Email.ToLower() == normEmail))
+            {
+                TempData["Hata"] = "Bu e-posta adresi başka bir öğrenci tarafından kullanılıyor.";
+                return RedirectToAction("Index");
+            }
+
+            ogrenci.BoslukTemizle(yeniAd);
+            ogrenci.UserName = yeniOgrNo;
+            ogrenci.OgrenciNo = yeniOgrNo;
+            ogrenci.OkuduguBolum = yeniBolum;
+            ogrenci.Email = yeniEmail;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Mesaj"] = "Öğrenci bilgileriniz başarıyla güncellendi.";
+            return RedirectToAction("Index");
         }
 
 
 
-        // Evrak yükleme ekranını açar (Form alanları boş olarak açılır)
+        // Evrak yükleme ekranını açar (Giriş yapan öğrencinin kayıtlı bilgilerini ön doldurur)
         [HttpGet]
         public async Task<IActionResult> EvrakYukle()
         {
-            int userId = GetCurrentUserId();
+            int ogrenciId = GetCurrentUserId();
 
             var sonBasvuru = await _context.StajBasvurulari
-                .Where(b => b.UserId == userId)
+                .Where(b => b.OgrenciId == ogrenciId)
                 .OrderByDescending(b => b.YuklemeTarihi)
                 .FirstOrDefaultAsync();
 
@@ -64,17 +131,38 @@ namespace Lab3_proje.Controllers
                 return RedirectToAction("Index");
             }
 
-            return View(new EvrakYukleViewModel());
+            var ogrenci = await _context.Ogrenciler.FirstOrDefaultAsync(o => o.Id == ogrenciId);
+            var model = new EvrakYukleViewModel();
+
+            if (ogrenci != null)
+            {
+                model.OgrenciAdiSoyadi = ogrenci.Name;
+                model.TcKimlikNo = ogrenci.TCKimlik;
+                model.OgrenciNo = !string.IsNullOrWhiteSpace(ogrenci.OgrenciNo) ? ogrenci.OgrenciNo : ogrenci.UserName;
+                model.Uyruk = string.IsNullOrWhiteSpace(ogrenci.Uyruk) ? "T.C." : ogrenci.Uyruk;
+                model.DogumTarihi = ogrenci.DogumTarihi > DateTime.MinValue ? ogrenci.DogumTarihi : null;
+                model.Bolum = ogrenci.OkuduguBolum;
+                model.Eposta = ogrenci.Email;
+                model.TelefonNo = ogrenci.TelefonNumarası;
+                model.IkametgahAdresi = ogrenci.IkametgahAdresi;
+                model.OncekiStajGunSayisi = ogrenci.OncekiStajGünSayisi;
+                if (!string.IsNullOrWhiteSpace(ogrenci.SaglikYardimStatüsü))
+                {
+                    model.SaglikYardimStatusu = ogrenci.SaglikYardimStatüsü;
+                }
+            }
+
+            return View(model);
         }
 
         // Evrak yükleme formunu kaydeder
         [HttpPost]
         public async Task<IActionResult> EvrakYukle(EvrakYukleViewModel model)
         {
-            int userId = GetCurrentUserId();
+            int ogrenciId = GetCurrentUserId();
 
             var sonBasvuru = await _context.StajBasvurulari
-                .Where(b => b.UserId == userId)
+                .Where(b => b.OgrenciId == ogrenciId)
                 .OrderByDescending(b => b.YuklemeTarihi)
                 .FirstOrDefaultAsync();
 
@@ -101,8 +189,17 @@ namespace Lab3_proje.Controllers
 
             if (!izinliUzantilar.Contains(uzanti))
             {
+
                 ModelState.AddModelError("", "Sadece Word, PDF, JPEG ve PNG dosyaları yükleyebilirsiniz.");
+                // Google Form URL geçerlilik kontrolü 
+                if (!string.IsNullOrWhiteSpace(model.GoogleFormUrl) && !GoogleFormServisi.UrlGecerliMi(model.GoogleFormUrl))
+                {
+                    ModelState.AddModelError("GoogleFormUrl", "Geçersiz Google Form URL'si! Lütfen geçerli bir forms.gle veya docs.google.com/forms bağlantısı giriniz.");
+                    return View(model);
+                }
                 return View(model);
+
+
             }
 
             // Bitiş tarihi kontrolü
@@ -151,7 +248,7 @@ namespace Lab3_proje.Controllers
             for (var tarih = model.StajBaslangicTarihi.Date; tarih <= model.StajBitisTarihi.Date; tarih = tarih.AddDays(1))
             {
                 string gunAdi = tarih.ToString("dddd", kultur);
-                if (model.SecilenGunler.Contains(gunAdi))
+                if (model.SecilenGunler.Any(g => string.Equals(g, gunAdi, StringComparison.OrdinalIgnoreCase)))
                 {
                     if (ResmiTatilServisi.TatilMi(tarih, out _))
                     {
@@ -208,43 +305,78 @@ namespace Lab3_proje.Controllers
                 catch { }
             }
 
-            // Belgedeki bilgiler ile kullanıcının girdiği bilgilerin karşılaştırılması
-            var ogrenci = await _context.Users
-                .Include(u => u.OgrenciDetay)
-                .FirstOrDefaultAsync(u => u.Id == userId);
+            // Belgedeki ve formdaki bilgilerin giriş yapan öğrencinin veritabanındaki kayıtlı bilgileriyle karşılaştırılması (PDF 4.3)
+            var ogrenci = await _context.Ogrenciler
+                .FirstOrDefaultAsync(o => o.Id == ogrenciId);
 
             var uyusmazliklar = new List<string>();
 
             if (ogrenci != null)
             {
                 string normBelge = MetinNormallestir(tarananMetin);
-                // Kullanıcının formda güncellediği bilgileri veritabanında saklama
-                if (ogrenci.OgrenciDetay != null)
+                string dbAdSoyad = ogrenci.Name ?? string.Empty;
+                string dbOgrenciNo = !string.IsNullOrWhiteSpace(ogrenci.OgrenciNo) ? ogrenci.OgrenciNo : (ogrenci.UserName ?? string.Empty);
+                string dbTcKimlik = ogrenci.TCKimlik ?? string.Empty;
+                string dbEmail = ogrenci.Email ?? string.Empty;
+
+                // --- A) FORM BİLGİLERİ vs. VERİTABANI (Giriş Yapan Öğrenci) KARŞILAŞTIRMASI ---
+                if (!string.IsNullOrWhiteSpace(dbAdSoyad) && !string.IsNullOrWhiteSpace(model.OgrenciAdiSoyadi))
                 {
-                    if (!string.IsNullOrWhiteSpace(model.TcKimlikNo)) ogrenci.OgrenciDetay.TCKimlik = model.TcKimlikNo;
-                    if (!string.IsNullOrWhiteSpace(model.TelefonNo)) ogrenci.OgrenciDetay.TelefonNumarası = model.TelefonNo;
-                    if (!string.IsNullOrWhiteSpace(model.IkametgahAdresi)) ogrenci.OgrenciDetay.IkametgahAdresi = model.IkametgahAdresi;
-                    if (!string.IsNullOrWhiteSpace(model.Uyruk)) ogrenci.OgrenciDetay.Uyruk = model.Uyruk;
-                    if (!string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OgrenciDetay.OkuduguBolum = model.Bolum;
-                    if (!string.IsNullOrWhiteSpace(model.SaglikYardimStatusu)) ogrenci.OgrenciDetay.SaglikYardimStatüsü = model.SaglikYardimStatusu;
-                    if (model.DogumTarihi.HasValue && model.DogumTarihi.Value > DateTime.MinValue) ogrenci.OgrenciDetay.DogumTarihi = model.DogumTarihi.Value;
-                    ogrenci.OgrenciDetay.OncekiStajGünSayisi = model.OncekiStajGunSayisi;
+                    if (MetinNormallestir(model.OgrenciAdiSoyadi) != MetinNormallestir(dbAdSoyad))
+                    {
+                        uyusmazliklar.Add("Öğrenci adı formda giriş yapan öğrenciyle uyuşmuyor");
+                    }
                 }
 
-                // 1. İsim Kontrolü (Kullanıcının formda girdiği Ad Soyad belgede aranır)
-                string arananIsim = !string.IsNullOrWhiteSpace(model.OgrenciAdiSoyadi) ? model.OgrenciAdiSoyadi : (ogrenci.Name ?? string.Empty);
-                bool isimVar = false;
-                if (!string.IsNullOrWhiteSpace(arananIsim))
+                if (!string.IsNullOrWhiteSpace(dbOgrenciNo) && !string.IsNullOrWhiteSpace(model.OgrenciNo))
                 {
-                    string normIsim = MetinNormallestir(arananIsim);
+                    if (MetinNormallestir(model.OgrenciNo) != MetinNormallestir(dbOgrenciNo))
+                    {
+                        uyusmazliklar.Add("Öğrenci numarası formda giriş yapan öğrenciyle uyuşmuyor");
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(dbTcKimlik) && dbTcKimlik.Length == 11 && !string.IsNullOrWhiteSpace(model.TcKimlikNo))
+                {
+                    if (model.TcKimlikNo.Trim() != dbTcKimlik.Trim())
+                    {
+                        uyusmazliklar.Add("T.C. Kimlik No formda giriş yapan öğrenciyle uyuşmuyor");
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(dbEmail) && !string.IsNullOrWhiteSpace(model.Eposta))
+                {
+                    if (!string.Equals(model.Eposta.Trim(), dbEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        uyusmazliklar.Add("E-posta adresi formda giriş yapan öğrenciyle uyuşmuyor");
+                    }
+                }
+
+                // Veritabanında yalnızca boş olan profil alanlarını tamamla (kayıtlı kimlik bilgileri ezilmez)
+                if (string.IsNullOrWhiteSpace(ogrenci.TCKimlik) && !string.IsNullOrWhiteSpace(model.TcKimlikNo)) ogrenci.TCKimlik = model.TcKimlikNo.Trim();
+                if (string.IsNullOrWhiteSpace(ogrenci.OgrenciNo) && !string.IsNullOrWhiteSpace(model.OgrenciNo)) ogrenci.OgrenciNo = model.OgrenciNo.Trim();
+                if (string.IsNullOrWhiteSpace(ogrenci.TelefonNumarası) && !string.IsNullOrWhiteSpace(model.TelefonNo)) ogrenci.TelefonNumarası = model.TelefonNo.Trim();
+                if (string.IsNullOrWhiteSpace(ogrenci.IkametgahAdresi) && !string.IsNullOrWhiteSpace(model.IkametgahAdresi)) ogrenci.IkametgahAdresi = model.IkametgahAdresi.Trim();
+                if (string.IsNullOrWhiteSpace(ogrenci.Uyruk) && !string.IsNullOrWhiteSpace(model.Uyruk)) ogrenci.Uyruk = model.Uyruk.Trim();
+                if (string.IsNullOrWhiteSpace(ogrenci.OkuduguBolum) && !string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OkuduguBolum = model.Bolum.Trim();
+                if (string.IsNullOrWhiteSpace(ogrenci.SaglikYardimStatüsü) && !string.IsNullOrWhiteSpace(model.SaglikYardimStatusu)) ogrenci.SaglikYardimStatüsü = model.SaglikYardimStatusu.Trim();
+                if (ogrenci.DogumTarihi == DateTime.MinValue && model.DogumTarihi.HasValue && model.DogumTarihi.Value > DateTime.MinValue) ogrenci.DogumTarihi = model.DogumTarihi.Value;
+                if (ogrenci.OncekiStajGünSayisi == 0 && model.OncekiStajGunSayisi > 0) ogrenci.OncekiStajGünSayisi = model.OncekiStajGunSayisi;
+
+                // --- B) YÜKLENEN EK-16 BELGESİ vs. VERİTABANI (Giriş Yapan Öğrenci) KARŞILAŞTIRMASI ---
+                // 1. İsim Kontrolü (Giriş yapan öğrencinin DB'deki Ad Soyad bilgisi belgede tam olarak aranır)
+                bool isimVar = false;
+                if (!string.IsNullOrWhiteSpace(dbAdSoyad))
+                {
+                    string normIsim = MetinNormallestir(dbAdSoyad);
                     if (normBelge.Contains(normIsim))
                     {
                         isimVar = true;
                     }
                     else
                     {
-                        var parcalar = arananIsim.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                        if (parcalar.Length > 0 && parcalar.Any(p => normBelge.Contains(MetinNormallestir(p))))
+                        var parcalar = dbAdSoyad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (parcalar.Length > 0 && parcalar.All(p => normBelge.Contains(MetinNormallestir(p))))
                         {
                             isimVar = true;
                         }
@@ -256,13 +388,12 @@ namespace Lab3_proje.Controllers
                     uyusmazliklar.Add("Öğrenci adı belgedeki metinle uyuşmuyor");
                 }
 
-                // 2. Öğrenci Numarası Kontrolü (Kullanıcının formda girdiği Numara belgede aranır)
-                string arananNo = !string.IsNullOrWhiteSpace(model.OgrenciNo) ? model.OgrenciNo : (ogrenci.OgrenciDetay?.OgrenciNo ?? ogrenci.UserName ?? string.Empty);
+                // 2. Öğrenci Numarası Kontrolü (Giriş yapan öğrencinin DB'deki numarası belgede aranır)
                 bool noVar = false;
-                if (!string.IsNullOrWhiteSpace(arananNo))
+                if (!string.IsNullOrWhiteSpace(dbOgrenciNo))
                 {
-                    string normNo = MetinNormallestir(arananNo);
-                    if (normBelge.Contains(normNo) || tarananMetin.Contains(arananNo.Trim()))
+                    string normNo = MetinNormallestir(dbOgrenciNo);
+                    if (normBelge.Contains(normNo) || tarananMetin.Contains(dbOgrenciNo.Trim()))
                     {
                         noVar = true;
                     }
@@ -273,12 +404,17 @@ namespace Lab3_proje.Controllers
                     uyusmazliklar.Add("Öğrenci numarası belgedeki metinle uyuşmuyor");
                 }
 
-                // T.C. Kimlik No Kontrolü (Opsiyonel)
-                if (!string.IsNullOrWhiteSpace(model.TcKimlikNo) && model.TcKimlikNo.Length == 11)
+                // 3. T.C. Kimlik No Kontrolü (DB'de veya formda 11 haneli TC varsa belgede aranır)
+                string kontrolEdilecekTc = !string.IsNullOrWhiteSpace(dbTcKimlik) && dbTcKimlik.Length == 11
+                    ? dbTcKimlik.Trim()
+                    : (model.TcKimlikNo?.Trim() ?? string.Empty);
+
+                if (kontrolEdilecekTc.Length == 11)
                 {
-                    if (normBelge.Contains(model.TcKimlikNo) || tarananMetin.Contains(model.TcKimlikNo))
+                    bool tcVar = normBelge.Contains(kontrolEdilecekTc) || tarananMetin.Contains(kontrolEdilecekTc);
+                    if (!tcVar)
                     {
-                        // Belgede T.C. Kimlik No tespit edildi
+                        uyusmazliklar.Add("T.C. Kimlik No belgedeki metinle uyuşmuyor");
                     }
                 }
 
@@ -295,7 +431,16 @@ namespace Lab3_proje.Controllers
                     uyusmazliklar.Add("Staj başlangıç tarihi belgede bulunamadı");
                 }
 
-                // 4. Kurum / Firma Adı Kontrolü (Çapraz Doğrulama)
+                // 4. Hesaplanan Staj Gün Sayısı Kontrolü (PDF 6.3: Hesaplanan günler belgeyle karşılaştırılır)
+                bool gunSayisiVar = hesaplananGun > 0 &&
+                    System.Text.RegularExpressions.Regex.IsMatch(tarananMetin, $@"(?<!\d){hesaplananGun}(?!\d)");
+
+                if (!gunSayisiVar)
+                {
+                    uyusmazliklar.Add($"Hesaplanan staj gün sayısı ({hesaplananGun} iş günü) belgedeki gün sayısıyla uyuşmuyor");
+                }
+
+                // 5. Kurum / Firma Adı Kontrolü (Çapraz Doğrulama)
                 if (!string.IsNullOrWhiteSpace(model.KurumAdi))
                 {
                     string normKurum = MetinNormallestir(model.KurumAdi);
@@ -351,7 +496,7 @@ namespace Lab3_proje.Controllers
             // Başvuruyu veritabanına kaydetme
             var basvuru = new StajBasvuru
             {
-                UserId = userId,
+                OgrenciId = ogrenciId,
                 DosyaAdi = model.BelgeDosyasi.FileName,
                 DosyaYolu = "/uploads/" + dosyaAdi,
                 DosyaUzantisi = uzanti,
@@ -361,7 +506,13 @@ namespace Lab3_proje.Controllers
                 StajBitisTarihi = model.StajBitisTarihi,
                 SecilenHaftalikGunler = string.Join(",", model.SecilenGunler),
                 HesaplanmısStajGunSayısı = hesaplananGun,
-                raporMesajı = raporMesaji
+                raporMesajı = raporMesaji,
+                KurumAdi = model.KurumAdi.Trim(),
+                OgretimYili = model.OgretimYili.Trim(),
+                Yariyil = model.Yariyil.Trim(),
+                MuhendisSayisi = model.MuhendisSayisi,
+                MuhendisMezuniyetBolumu = model.MuhendisMezuniyetBolumu?.Trim(),
+                GoogleFormUrl = string.IsNullOrWhiteSpace(model.GoogleFormUrl) ? null : model.GoogleFormUrl.Trim()
             };
 
             _context.StajBasvurulari.Add(basvuru);
@@ -543,15 +694,17 @@ namespace Lab3_proje.Controllers
             return sb.ToString();
         }
 
-        // Türkçe karakter ve boşluk toleransı için normalizasyon
+        // Türkçe karakter ve büyük/küçük harf duyarsız normalizasyon
         private static string MetinNormallestir(string? metin)
         {
             if (string.IsNullOrWhiteSpace(metin)) return string.Empty;
-            return metin.ToLowerInvariant()
+            return metin
+                .Replace("İ", "i")
+                .Replace("I", "i")
+                .Replace("ı", "i")
+                .ToLowerInvariant()
                 .Replace('ç', 'c')
                 .Replace('ğ', 'g')
-                .Replace('ı', 'i')
-                .Replace('i', 'i')
                 .Replace('ö', 'o')
                 .Replace('ş', 's')
                 .Replace('ü', 'u')

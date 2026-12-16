@@ -1,6 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Lab3_proje.Data;
 using Microsoft.AspNetCore.Authentication.Cookies; //
+using Microsoft.EntityFrameworkCore;
+using Lab3_proje.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +11,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddHttpClient<GoogleFormServisi>();
 
 builder.Services.AddScoped<Lab3_proje.Services.Ocr.GoogleOcrServisi>();
 
@@ -59,3 +61,4 @@ using (var scope = app.Services.CreateScope()) //
     DbSeeder.SeedAdmin(context);
 }
  app.Run();
+

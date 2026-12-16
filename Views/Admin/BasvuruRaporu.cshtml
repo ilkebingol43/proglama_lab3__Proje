@@ -3,8 +3,7 @@
 @{
     ViewData["Title"] = "Başvuru Raporu";
 
-    var ogrenci = Model.User;
-    var detay = ogrenci?.OgrenciDetay;
+    var ogrenci = Model.Ogrenci;
 }
 
 <div class="container py-4">
@@ -34,10 +33,10 @@
                 <dd class="col-sm-8">@(ogrenci?.Name ?? "-")</dd>
 
                 <dt class="col-sm-4">Öğrenci numarası</dt>
-                <dd class="col-sm-8">@(detay?.OgrenciNo ?? "-")</dd>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</dd>
 
                 <dt class="col-sm-4">Bölüm</dt>
-                <dd class="col-sm-8">@(detay?.OkuduguBolum ?? "-")</dd>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "-" : ogrenci.OkuduguBolum)</dd>
 
                 <dt class="col-sm-4">E-posta</dt>
                 <dd class="col-sm-8">@(ogrenci?.Email ?? "-")</dd>

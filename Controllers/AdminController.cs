@@ -1,6 +1,7 @@
 ﻿using Lab3_proje.Data;
 using Lab3_proje.Models.Entities;
 using Lab3_proje.Models.ViewModels;
+using Lab3_proje.Services;
 using Lab3_proje.Services.Validation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,18 +19,20 @@ namespace Lab3_proje.Controllers
     public class AdminController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly GoogleFormServisi _googleFormServisi;
 
         // constructor metot
-        public AdminController(AppDbContext context)
+        public AdminController(AppDbContext context,GoogleFormServisi googleFormServisi)
         {
             _context = context;
+            _googleFormServisi = googleFormServisi;
         }
 
         // Tüm staj başvurularını listeler ve filtreler
         public async Task<IActionResult> Index(string? arama, string? statuFiltre)
         {
             var sorgu = _context.StajBasvurulari
-                .Include(b => b.User)
+                .Include(b => b.Ogrenci)
                 .AsQueryable();
 
             // Durum filtresini veritabanında uygula.
@@ -53,7 +56,7 @@ namespace Lab3_proje.Controllers
                 basvurular = basvurular
                     .Where(b =>
                         turkceKarsilastirma.IndexOf(
-                            b.User?.Name ?? string.Empty,
+                            b.Ogrenci?.Name ?? string.Empty,
                             arananMetin,
                             System.Globalization.CompareOptions.IgnoreCase
                         ) >= 0
@@ -74,7 +77,7 @@ namespace Lab3_proje.Controllers
         public async Task<IActionResult> Tamamlananlar()
         {
             var liste = await _context.StajBasvurulari
-                .Include(b => b.User)
+                .Include(b => b.Ogrenci)
                 .Where(b => b.Statu == "Tamamlandi")
                 .ToListAsync();
 
@@ -87,8 +90,7 @@ namespace Lab3_proje.Controllers
         public async Task<IActionResult> BasvuruRaporu(int id)
         {
             var basvuru = await _context.StajBasvurulari
-                .Include(b => b.User)
-                .ThenInclude(u => u!.OgrenciDetay)
+                .Include(b => b.Ogrenci)
                 .FirstOrDefaultAsync(b => b.Id == id);
 
             if (basvuru == null)
@@ -104,8 +106,7 @@ namespace Lab3_proje.Controllers
         public async Task<IActionResult> Ek17(int id)
         {
             var basvuru = await _context.StajBasvurulari
-                .Include(b => b.User)
-                .ThenInclude(u => u!.OgrenciDetay)
+                .Include(b => b.Ogrenci)
                 .FirstOrDefaultAsync(b => b.Id == id);
 
             if (basvuru == null)
@@ -185,20 +186,17 @@ namespace Lab3_proje.Controllers
                                 continue;
                             }
 
-                            // Aynı e-posta veya öğrenci no yoksa ekle
-                            if (!_context.Users.Any(u => u.Email == email || u.UserName == ogrNo))
+                            // Aynı e-posta veya öğrenci no yoksa ekle (büyük/küçük harf duyarsız)
+                            string normEmail12 = email.ToLower();
+                            string normOgrNo12 = ogrNo.ToLower();
+                            if (!_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail12 || u.UserName.ToLower() == normOgrNo12))
                             {
-                                var yeniOgrenci = new User
+                                var yeniOgrenci = new Ogrenci
                                 {
                                     Name = adSoyad,
                                     UserName = ogrNo,
                                     Email = email,
-                                    Role = "ROLE_STUDENT"
-                                };
-                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
-
-                                var detay = new OgrenciDetay
-                                {
+                                    Role = "ROLE_STUDENT",
                                     TCKimlik = tc,
                                     Uyruk = uyruk,
                                     OgrenciNo = ogrNo,
@@ -210,9 +208,9 @@ namespace Lab3_proje.Controllers
                                     TelefonNumarası = tel,
                                     SaglikYardimStatüsü = saglik
                                 };
+                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
 
-                                yeniOgrenci.OgrenciDetay = detay;
-                                _context.Users.Add(yeniOgrenci);
+                                _context.Ogrenciler.Add(yeniOgrenci);
                             }
                         }
                         // 7 Sütunlu Basit Format (Geriye Dönük Uyumluluk)
@@ -226,28 +224,25 @@ namespace Lab3_proje.Controllers
                             var tel = sutunlar[5].Trim();
                             var email = sutunlar[6].Trim();
 
-                            if (!_context.Users.Any(u => u.Email == email || u.UserName == ogrNo))
+                            string normEmail7 = email.ToLower();
+                            string normOgrNo7 = ogrNo.ToLower();
+                            if (!_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail7 || u.UserName.ToLower() == normOgrNo7))
                             {
-                                var yeniOgrenci = new User
+                                var yeniOgrenci = new Ogrenci
                                 {
                                     Name = adSoyad,
                                     UserName = ogrNo,
                                     Email = email,
-                                    Role = "ROLE_STUDENT"
-                                };
-                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
-
-                                var detay = new OgrenciDetay
-                                {
+                                    Role = "ROLE_STUDENT",
                                     TCKimlik = tc,
                                     Uyruk = uyruk,
                                     OgrenciNo = ogrNo,
                                     OkuduguBolum = bolum,
                                     TelefonNumarası = tel
                                 };
+                                yeniOgrenci.SifreyiHashle("Ogrenci123!");
 
-                                yeniOgrenci.OgrenciDetay = detay;
-                                _context.Users.Add(yeniOgrenci);
+                                _context.Ogrenciler.Add(yeniOgrenci);
                             }
                         }
                     }
@@ -267,7 +262,10 @@ namespace Lab3_proje.Controllers
         [HttpPost]
         public async Task<IActionResult> StatuGuncelle(int id, string yeniStatu)
         {
-            var basvuru = await _context.StajBasvurulari.FindAsync(id);
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
             if (basvuru == null)
             {
                 TempData["Hata"] = "Başvuru bulunamadı.";
@@ -275,9 +273,30 @@ namespace Lab3_proje.Controllers
             }
 
             basvuru.Statu = yeniStatu;
-            await _context.SaveChangesAsync();
 
-            TempData["Basari"] = $"Başvuru durumu '{yeniStatu}' olarak güncellendi.";
+            // Belge "Tamamlandi" statüsüne geçtiğinde Google Form'a otomatik kaydet (PDF 4.6)
+            if (yeniStatu == "Tamamlandi" && !basvuru.GoogleFormGonderildiMi && !string.IsNullOrWhiteSpace(basvuru.GoogleFormUrl))
+            {
+                var sonuc = await _googleFormServisi.FormaGonderAsync(basvuru);
+                basvuru.GoogleFormGonderildiMi = sonuc.Basarili;
+                basvuru.GoogleFormGonderimTarihi = sonuc.Basarili ? DateTime.Now : null;
+                basvuru.GoogleFormHataMesaji = sonuc.Basarili ? null : sonuc.Mesaj;
+
+                if (sonuc.Basarili)
+                {
+                    TempData["Basari"] = $"Başvuru 'Tamamlandı' yapıldı ve bilgiler Google Form'a otomatik gönderildi!";
+                }
+                else
+                {
+                    TempData["Hata"] = $"Başvuru 'Tamamlandı' yapıldı ancak Google Form gönderilemedi: {sonuc.Mesaj}";
+                }
+            }
+            else
+            {
+                TempData["Basari"] = $"Başvuru durumu '{yeniStatu}' olarak güncellendi.";
+            }
+
+            await _context.SaveChangesAsync();
             return RedirectToAction("Index");
         }
 

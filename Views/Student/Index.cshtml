@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Öğrenci Paneli";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var ogrenci = ViewBag.Ogrenci as Lab3_proje.Models.Entities.User;
+    var ogrenci = ViewBag.Ogrenci as Lab3_proje.Models.Entities.Ogrenci;
     bool tamamlandiMi = Model != null && Model.Statu.Equals("tamamlandi", StringComparison.OrdinalIgnoreCase);
 }
 
@@ -27,24 +27,63 @@
     <div class="row g-4">
 
         <div class="col-md-4">
-            <div class="card shadow-sm border-0 rounded-4 p-4 bg-white h-100">
-                <h4 class="fw-bold text-dark border-bottom pb-3 mb-3">Öğrenci Bilgileri</h4>
-                <div class="mb-3">
-                    <small class="text-secondary d-block">Ad Soyad</small>
-                    <span class="fs-5 fw-semibold text-dark">@(ogrenci?.Name ?? "-")</span>
+            <div class="card shadow-sm border-0 rounded-4 p-4 bg-white h-100 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                    <h4 class="fw-bold text-dark mb-0">Öğrenci Bilgileri</h4>
+                    <button type="button" id="btnDuzenleAc" class="btn btn-outline-primary btn-sm rounded-3" onclick="profilDuzenleToggle(true)">
+                        Düzenle
+                    </button>
                 </div>
-                <div class="mb-3">
-                    <small class="text-secondary d-block">Kullanıcı Adı</small>
-                    <span class="fs-5 fw-semibold text-dark">@(ogrenci?.OgrenciDetay?.OgrenciNo ?? ogrenci?.UserName ?? "-")</span>
+
+                <!-- Görüntüleme Modu -->
+                <div id="profilGoruntule">
+                    <div class="mb-3">
+                        <small class="text-secondary d-block">Ad Soyad</small>
+                        <span class="fs-5 fw-semibold text-dark">@(ogrenci?.Name ?? "-")</span>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-secondary d-block">Öğrenci Numarası</small>
+                        <span class="fs-5 fw-semibold text-dark">@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</span>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-secondary d-block">Bölüm</small>
+                        <span class="fs-6 fw-semibold text-dark">@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "Belirtilmemiş" : ogrenci.OkuduguBolum)</span>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-secondary d-block">E-posta</small>
+                        <span class="fs-6 text-dark">@(ogrenci?.Email ?? "-")</span>
+                    </div>
                 </div>
-                <div class="mb-3">
-                    <small class="text-secondary d-block">Bölüm</small>
-                    <span class="fs-6 fw-semibold text-dark">@(ogrenci?.OgrenciDetay?.OkuduguBolum ?? "Belirtilmemiş")</span>
-                </div>
-                <div class="mb-3">
-                    <small class="text-secondary d-block">E-posta</small>
-                    <span class="fs-6 text-dark">@(ogrenci?.Email ?? "-")</span>
-                </div>
+
+                <!-- Düzenleme Modu -->
+                <form id="profilDuzenleForm" asp-controller="Student" asp-action="BilgileriGuncelle" method="post" style="display: none;">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary mb-1">Ad Soyad</label>
+                        <input type="text" name="name" value="@(ogrenci?.Name ?? "")" class="form-control rounded-3" required maxlength="50" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary mb-1">Öğrenci Numarası</label>
+                        <input type="text" name="ogrenciNo"
+                               value="@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "") : ogrenci.OgrenciNo)"
+                               inputmode="numeric" pattern="[0-9]+" maxlength="20"
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                               class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary mb-1">Bölüm</label>
+                        <input type="text" name="okuduguBolum" value="@(ogrenci?.OkuduguBolum ?? "")" class="form-control rounded-3" placeholder="Örn: Yazılım Mühendisliği" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary mb-1">E-posta</label>
+                        <input type="email" name="email" value="@(ogrenci?.Email ?? "")" class="form-control rounded-3" required />
+                    </div>
+                    <div class="d-flex gap-2 mb-3">
+                        <button type="submit" class="btn btn-success btn-sm flex-fill rounded-3" style="background-color: #10B981; border: none;">Kaydet</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm flex-fill rounded-3" onclick="profilDuzenleToggle(false)">İptal</button>
+                    </div>
+                </form>
+
                 <div class="mt-auto pt-3 border-top">
                     <form asp-controller="Account" asp-action="Logout" method="post">
                         <button type="submit" class="btn btn-outline-danger w-100 rounded-3">Çıkış Yap</button>
@@ -204,10 +243,25 @@
                                         </tr>
                                         <tr>
                                             <td class="fw-semibold">Öğrenci Numarası</td>
-                                            <td>@(ogrenci?.OgrenciDetay?.OgrenciNo ?? ogrenci?.UserName ?? "-")</td>
-                                            <td>Belge metin içeriğinde tarandı</td>
+                                            <td>@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</td>
+                                            <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
                                             <td class="text-center">
                                                 @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Öğrenci numarası"))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-success">✓ Eşleşti</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold">T.C. Kimlik No</td>
+                                            <td>@(string.IsNullOrWhiteSpace(ogrenci?.TCKimlik) ? "-" : ogrenci.TCKimlik)</td>
+                                            <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
+                                            <td class="text-center">
+                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("T.C. Kimlik No"))
                                                 {
                                                     <span class="badge bg-danger">✗ Uyuşmuyor</span>
                                                 }
@@ -235,9 +289,16 @@
                                         <tr>
                                             <td class="fw-semibold">Hesaplanan Staj Süresi</td>
                                             <td>@Model.HesaplanmısStajGunSayısı İş Günü</td>
-                                            <td>Resmi tatiller ve haftalık günler düşüldü</td>
+                                            <td>Resmi tatiller düşüldü ve belgeyle karşılaştırıldı</td>
                                             <td class="text-center">
-                                                <span class="badge bg-success">✓ Kurala Uygun</span>
+                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Hesaplanan staj gün sayısı"))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-success">✓ Eşleşti</span>
+                                                }
                                             </td>
                                         </tr>
                                     </tbody>
@@ -250,3 +311,13 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        function profilDuzenleToggle(duzenleModu) {
+            document.getElementById('profilGoruntule').style.display = duzenleModu ? 'none' : 'block';
+            document.getElementById('profilDuzenleForm').style.display = duzenleModu ? 'block' : 'none';
+            document.getElementById('btnDuzenleAc').style.display = duzenleModu ? 'none' : 'inline-block';
+        }
+    </script>
+}

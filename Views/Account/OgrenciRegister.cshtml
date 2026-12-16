@@ -35,10 +35,17 @@
                 <span asp-validation-for="Name" class="text-danger small"></span>
             </div>
 
-            <!--kullanıcı adı-->
+            <!--öğrenci numarası-->
             <div class="mb-3">
-                <label asp-for="UserName" class="form-label fw-semibold fs-6">Kullanıcı Adı</label>
-                <input asp-for="UserName" class="form-control form-control-lg rounded-3" placeholder="Kullanıcı adınızı belirleyin" />
+                <label asp-for="UserName" class="form-label fw-semibold fs-6">Öğrenci Numarası</label>
+                <input asp-for="UserName"
+                       type="text"
+                       inputmode="numeric"
+                       pattern="[0-9]+"
+                       maxlength="20"
+                       oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                       class="form-control form-control-lg rounded-3"
+                       placeholder="Örn: 210205001" />
                 <span asp-validation-for="UserName" class="text-danger small"></span>
             </div>
 
