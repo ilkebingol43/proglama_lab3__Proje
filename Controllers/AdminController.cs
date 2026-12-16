@@ -28,49 +28,108 @@ namespace Lab3_proje.Controllers
             _googleFormServisi = googleFormServisi;
         }
 
-        // Tüm staj başvurularını listeler ve filtreler
-        public async Task<IActionResult> Index(string? arama, string? statuFiltre)
+        // Tüm staj başvurularını listeler ve gelişmiş filtreler uygular (PDF 4.2 & Final)
+        public async Task<IActionResult> Index(
+            string? arama,
+            string? statuFiltre,
+            string? bolumFiltre,
+            string? dosyaTuru,
+            string? googleFormFiltre,
+            DateTime? baslangicTarihi,
+            DateTime? bitisTarihi)
         {
-            var sorgu = _context.StajBasvurulari
+            var tumBasvurular = await _context.StajBasvurulari
                 .Include(b => b.Ogrenci)
-                .AsQueryable();
-
-            // Durum filtresini veritabanında uygula.
-            if (!string.IsNullOrWhiteSpace(statuFiltre))
-            {
-                sorgu = sorgu.Where(b => b.Statu == statuFiltre);
-            }
-
-            var basvurular = await sorgu
                 .OrderByDescending(b => b.YuklemeTarihi)
                 .ToListAsync();
 
-            // İsim ve dosya adında Türkçe büyük/küçük harf duyarsız arama.
+            // Özet istatistikler ve bölüm filtresi seçenekleri
+            ViewBag.ToplamSayi = tumBasvurular.Count;
+            ViewBag.OnaylananSayi = tumBasvurular.Count(b => b.Statu == "Onaylandi");
+            ViewBag.TamamlananSayi = tumBasvurular.Count(b => b.Statu == "Tamamlandi");
+            ViewBag.HataliSayi = tumBasvurular.Count(b => b.Statu == "Hatali_Eksik");
+            ViewBag.GoogleFormGonderilenSayi = tumBasvurular.Count(b => b.GoogleFormGonderildiMi);
+            ViewBag.Bolumler = tumBasvurular
+                .Select(b => b.Ogrenci?.OkuduguBolum?.Trim())
+                .Where(b => !string.IsNullOrWhiteSpace(b))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(b => b)
+                .ToList();
+
+            IEnumerable<StajBasvuru> filtrelenmis = tumBasvurular;
+
+            // Statü filtresi
+            if (!string.IsNullOrWhiteSpace(statuFiltre))
+            {
+                filtrelenmis = filtrelenmis.Where(b => b.Statu == statuFiltre);
+            }
+
+            // Bölüm filtresi
+            if (!string.IsNullOrWhiteSpace(bolumFiltre))
+            {
+                filtrelenmis = filtrelenmis.Where(b =>
+                    string.Equals(b.Ogrenci?.OkuduguBolum?.Trim(), bolumFiltre.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
+
+            // Dosya uzantısı filtresi (.pdf, .docx, .doc, .jpg, .png)
+            if (!string.IsNullOrWhiteSpace(dosyaTuru))
+            {
+                string tur = dosyaTuru.Trim().ToLowerInvariant();
+                if (tur == "gorsel")
+                {
+                    filtrelenmis = filtrelenmis.Where(b =>
+                        b.DosyaUzantisi == ".jpg" || b.DosyaUzantisi == ".jpeg" || b.DosyaUzantisi == ".png");
+                }
+                else if (tur == "word")
+                {
+                    filtrelenmis = filtrelenmis.Where(b =>
+                        b.DosyaUzantisi == ".doc" || b.DosyaUzantisi == ".docx");
+                }
+                else
+                {
+                    filtrelenmis = filtrelenmis.Where(b =>
+                        string.Equals(b.DosyaUzantisi, tur, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            // Google Form gönderim durumu filtresi
+            if (!string.IsNullOrWhiteSpace(googleFormFiltre))
+            {
+                if (googleFormFiltre == "gonderildi")
+                    filtrelenmis = filtrelenmis.Where(b => b.GoogleFormGonderildiMi);
+                else if (googleFormFiltre == "bekliyor")
+                    filtrelenmis = filtrelenmis.Where(b => !b.GoogleFormGonderildiMi && !string.IsNullOrWhiteSpace(b.GoogleFormUrl));
+                else if (googleFormFiltre == "yok")
+                    filtrelenmis = filtrelenmis.Where(b => string.IsNullOrWhiteSpace(b.GoogleFormUrl));
+            }
+
+            // Yükleme tarihi aralığı filtresi
+            if (baslangicTarihi.HasValue)
+            {
+                filtrelenmis = filtrelenmis.Where(b => b.YuklemeTarihi.Date >= baslangicTarihi.Value.Date);
+            }
+            if (bitisTarihi.HasValue)
+            {
+                filtrelenmis = filtrelenmis.Where(b => b.YuklemeTarihi.Date <= bitisTarihi.Value.Date);
+            }
+
+            // İsim, öğrenci no, kurum adı ve dosya adında Türkçe büyük/küçük harf duyarsız arama
             if (!string.IsNullOrWhiteSpace(arama))
             {
                 var arananMetin = arama.Trim();
-
                 var turkceKarsilastirma =
                     System.Globalization.CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
 
-                basvurular = basvurular
-                    .Where(b =>
-                        turkceKarsilastirma.IndexOf(
-                            b.Ogrenci?.Name ?? string.Empty,
-                            arananMetin,
-                            System.Globalization.CompareOptions.IgnoreCase
-                        ) >= 0
-                        ||
-                        turkceKarsilastirma.IndexOf(
-                            b.DosyaAdi ?? string.Empty,
-                            arananMetin,
-                            System.Globalization.CompareOptions.IgnoreCase
-                        ) >= 0
-                    )
-                    .ToList();
+                filtrelenmis = filtrelenmis.Where(b =>
+                    turkceKarsilastirma.IndexOf(b.Ogrenci?.Name ?? string.Empty, arananMetin, System.Globalization.CompareOptions.IgnoreCase) >= 0 ||
+                    turkceKarsilastirma.IndexOf(b.Ogrenci?.OgrenciNo ?? string.Empty, arananMetin, System.Globalization.CompareOptions.IgnoreCase) >= 0 ||
+                    turkceKarsilastirma.IndexOf(b.Ogrenci?.UserName ?? string.Empty, arananMetin, System.Globalization.CompareOptions.IgnoreCase) >= 0 ||
+                    turkceKarsilastirma.IndexOf(b.KurumAdi ?? string.Empty, arananMetin, System.Globalization.CompareOptions.IgnoreCase) >= 0 ||
+                    turkceKarsilastirma.IndexOf(b.DosyaAdi ?? string.Empty, arananMetin, System.Globalization.CompareOptions.IgnoreCase) >= 0
+                );
             }
 
-            return View(basvurular);
+            return View(filtrelenmis.ToList());
         }
 
         // Tamamlanan ve onaylanan belgeleri ayrı sayfada listeler
@@ -79,12 +138,11 @@ namespace Lab3_proje.Controllers
             var liste = await _context.StajBasvurulari
                 .Include(b => b.Ogrenci)
                 .Where(b => b.Statu == "Tamamlandi")
+                .OrderByDescending(b => b.YuklemeTarihi)
                 .ToListAsync();
 
             return View(liste);
         }
-
-
 
         [HttpGet]
         public async Task<IActionResult> BasvuruRaporu(int id)
@@ -101,7 +159,7 @@ namespace Lab3_proje.Controllers
             return View(basvuru);
         }
 
-
+        // Tek bir tamamlanmış başvuru için resmî MF-OGR-EK-17 önizleme / yazdırma sayfası
         [HttpGet]
         public async Task<IActionResult> Ek17(int id)
         {
@@ -116,13 +174,110 @@ namespace Lab3_proje.Controllers
 
             if (basvuru.Statu != "Tamamlandi")
             {
-                TempData["Hata"] =
-                    "Belge yalnızca tamamlanan başvurular için oluşturulabilir.";
-
+                TempData["Hata"] = "Ek-17 belgesi yalnızca 'Tamamlandı' statüsündeki başvurular için oluşturulabilir.";
                 return RedirectToAction(nameof(Tamamlananlar));
             }
 
-            return View(basvuru);
+            var belgeModeli = Ek17Servisi.BelgeModeliOlustur(new[] { basvuru }, User.Identity?.Name, id);
+            return View(belgeModeli);
+        }
+
+        // Tüm tamamlanmış başvuruları tek bir resmî MF-OGR-EK-17 listesinde toplu oluşturur
+        [HttpGet]
+        public async Task<IActionResult> Ek17Toplu()
+        {
+            var tamamlananlar = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .Where(b => b.Statu == "Tamamlandi")
+                .OrderBy(b => b.Ogrenci!.Name)
+                .ToListAsync();
+
+            if (!tamamlananlar.Any())
+            {
+                TempData["Hata"] = "Toplu Ek-17 oluşturmak için en az bir 'Tamamlandı' başvuru olmalıdır.";
+                return RedirectToAction(nameof(Tamamlananlar));
+            }
+
+            var belgeModeli = Ek17Servisi.BelgeModeliOlustur(tamamlananlar, User.Identity?.Name, null);
+            return View("Ek17", belgeModeli);
+        }
+
+        // Resmî MF-OGR-EK-17 dosyasını Excel'de açılabilir CSV olarak indirir (tekil veya toplu)
+        [HttpGet]
+        public async Task<IActionResult> Ek17CsvIndir(int? id)
+        {
+            List<StajBasvuru> liste;
+            string dosyaAdi;
+
+            if (id.HasValue)
+            {
+                var basvuru = await _context.StajBasvurulari
+                    .Include(b => b.Ogrenci)
+                    .FirstOrDefaultAsync(b => b.Id == id.Value && b.Statu == "Tamamlandi");
+
+                if (basvuru == null)
+                {
+                    TempData["Hata"] = "Tamamlanmış başvuru bulunamadı.";
+                    return RedirectToAction(nameof(Tamamlananlar));
+                }
+
+                liste = new List<StajBasvuru> { basvuru };
+                string ogrNo = !string.IsNullOrWhiteSpace(basvuru.Ogrenci?.OgrenciNo) ? basvuru.Ogrenci.OgrenciNo : basvuru.Id.ToString();
+                dosyaAdi = $"MF-OGR-EK-17_{ogrNo}.csv";
+            }
+            else
+            {
+                liste = await _context.StajBasvurulari
+                    .Include(b => b.Ogrenci)
+                    .Where(b => b.Statu == "Tamamlandi")
+                    .OrderBy(b => b.Ogrenci!.Name)
+                    .ToListAsync();
+
+                if (!liste.Any())
+                {
+                    TempData["Hata"] = "İndirilecek tamamlanmış başvuru bulunmuyor.";
+                    return RedirectToAction(nameof(Tamamlananlar));
+                }
+
+                dosyaAdi = $"MF-OGR-EK-17_Toplu_{DateTime.Today:yyyyMMdd}.csv";
+            }
+
+            var model = Ek17Servisi.BelgeModeliOlustur(liste, User.Identity?.Name, id);
+            var bytes = Ek17Servisi.CsvUret(model);
+            return File(bytes, "text/csv; charset=utf-8", dosyaAdi);
+        }
+
+        // Başvuru raporu ekranından Google Form gönderimini manuel / tekrar tetikler
+        [HttpPost]
+        public async Task<IActionResult> GoogleFormTekrarGonder(int id)
+        {
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (basvuru == null)
+            {
+                return NotFound();
+            }
+
+            if (string.IsNullOrWhiteSpace(basvuru.GoogleFormUrl))
+            {
+                TempData["Hata"] = "Bu başvuruda kayıtlı bir Google Form URL'si bulunmuyor.";
+                return RedirectToAction(nameof(BasvuruRaporu), new { id });
+            }
+
+            var sonuc = await _googleFormServisi.FormaGonderAsync(basvuru);
+            basvuru.GoogleFormGonderildiMi = sonuc.Basarili;
+            basvuru.GoogleFormGonderimTarihi = sonuc.Basarili ? DateTime.Now : null;
+            basvuru.GoogleFormHataMesaji = sonuc.Basarili ? null : sonuc.Mesaj;
+            await _context.SaveChangesAsync();
+
+            if (sonuc.Basarili)
+                TempData["Basari"] = sonuc.Mesaj;
+            else
+                TempData["Hata"] = sonuc.Mesaj;
+
+            return RedirectToAction(nameof(BasvuruRaporu), new { id });
         }
 
 

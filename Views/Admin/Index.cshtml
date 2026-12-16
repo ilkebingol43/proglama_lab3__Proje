@@ -49,19 +49,55 @@
         </div>
     }
 
-    <!-- Arama ve Filtreleme Kartı -->
+    <!-- Özet İstatistik Kartları -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+                <small class="text-secondary">Toplam Başvuru</small>
+                <div class="fs-3 fw-bold text-dark">@(ViewBag.ToplamSayi ?? 0)</div>
+            </div>
+        </div>
+        <div class="col-6 col-md">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+                <small class="text-secondary">Onaylandı</small>
+                <div class="fs-3 fw-bold text-success">@(ViewBag.OnaylananSayi ?? 0)</div>
+            </div>
+        </div>
+        <div class="col-6 col-md">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+                <small class="text-secondary">Tamamlandı</small>
+                <div class="fs-3 fw-bold text-primary">@(ViewBag.TamamlananSayi ?? 0)</div>
+            </div>
+        </div>
+        <div class="col-6 col-md">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+                <small class="text-secondary">Hatalı / Eksik</small>
+                <div class="fs-3 fw-bold text-danger">@(ViewBag.HataliSayi ?? 0)</div>
+            </div>
+        </div>
+        <div class="col-12 col-md">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+                <small class="text-secondary">Google Form'a Aktarılan</small>
+                <div class="fs-3 fw-bold text-info">@(ViewBag.GoogleFormGonderilenSayi ?? 0)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gelişmiş Arama ve Filtreleme Kartı -->
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-body p-4">
-            <form method="get" asp-action="Index" asp-controller="Admin" class="row g-3 align-items-center">
-                
+            <form method="get" asp-action="Index" asp-controller="Admin" class="row g-3 align-items-end">
+
                 <!-- Metin Arama Kutusu -->
-                <div class="col-md-5">
-                    <input type="text" name="arama" value="@Context.Request.Query["arama"]" class="form-control form-control-lg rounded-3 fs-6" placeholder="Öğrenci adı veya dosya adı ile ara..." />
+                <div class="col-md-4">
+                    <label class="form-label small text-secondary mb-1">Arama</label>
+                    <input type="text" name="arama" value="@Context.Request.Query["arama"]" class="form-control rounded-3" placeholder="Öğrenci adı, no, kurum veya dosya..." />
                 </div>
 
-                <!-- Statü Filtre Açılır Kutusu -->
-                <div class="col-md-4">
-                    <select name="statuFiltre" class="form-select form-select-lg rounded-3 fs-6">
+                <!-- Statü Filtre -->
+                <div class="col-md-2">
+                    <label class="form-label small text-secondary mb-1">Statü</label>
+                    <select name="statuFiltre" class="form-select rounded-3">
                         <option value="">Tüm Statüler</option>
                         <option value="Yuklendi" selected="@(Context.Request.Query["statuFiltre"] == "Yuklendi")">Yüklendi</option>
                         <option value="Inceleniyor" selected="@(Context.Request.Query["statuFiltre"] == "Inceleniyor")">İnceleniyor</option>
@@ -71,10 +107,59 @@
                     </select>
                 </div>
 
+                <!-- Bölüm Filtre -->
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Bölüm</label>
+                    <select name="bolumFiltre" class="form-select rounded-3">
+                        <option value="">Tüm Bölümler</option>
+                        @if (ViewBag.Bolumler is IEnumerable<string> bolumler)
+                        {
+                            foreach (var bolum in bolumler)
+                            {
+                                <option value="@bolum" selected="@(Context.Request.Query["bolumFiltre"] == bolum)">@bolum</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <!-- Dosya Türü Filtre -->
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Dosya Türü</label>
+                    <select name="dosyaTuru" class="form-select rounded-3">
+                        <option value="">Tüm Formatlar</option>
+                        <option value=".pdf" selected="@(Context.Request.Query["dosyaTuru"] == ".pdf")">PDF (.pdf)</option>
+                        <option value="word" selected="@(Context.Request.Query["dosyaTuru"] == "word")">Word (.doc / .docx)</option>
+                        <option value="gorsel" selected="@(Context.Request.Query["dosyaTuru"] == "gorsel")">Görsel (.jpg / .png)</option>
+                    </select>
+                </div>
+
+                <!-- Google Form Durumu -->
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Google Form Durumu</label>
+                    <select name="googleFormFiltre" class="form-select rounded-3">
+                        <option value="">Tümü</option>
+                        <option value="gonderildi" selected="@(Context.Request.Query["googleFormFiltre"] == "gonderildi")">Gönderildi</option>
+                        <option value="bekliyor" selected="@(Context.Request.Query["googleFormFiltre"] == "bekliyor")">Link Var / Bekliyor</option>
+                        <option value="yok" selected="@(Context.Request.Query["googleFormFiltre"] == "yok")">Link Girilmemiş</option>
+                    </select>
+                </div>
+
+                <!-- Yükleme Tarihi Başlangıç -->
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Yükleme Tarihi (Başlangıç)</label>
+                    <input type="date" name="baslangicTarihi" value="@Context.Request.Query["baslangicTarihi"]" class="form-control rounded-3" />
+                </div>
+
+                <!-- Yükleme Tarihi Bitiş -->
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Yükleme Tarihi (Bitiş)</label>
+                    <input type="date" name="bitisTarihi" value="@Context.Request.Query["bitisTarihi"]" class="form-control rounded-3" />
+                </div>
+
                 <!-- Filtrele Butonları -->
                 <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-dark btn-lg rounded-3 w-100 fw-semibold fs-6">Filtrele</button>
-                    <a href="/Admin/Index" class="btn btn-light btn-lg border rounded-3 fs-6 px-3" title="Sıfırla">Temizle</a>
+                    <button type="submit" class="btn btn-dark rounded-3 w-100 fw-semibold">Filtrele</button>
+                    <a href="/Admin/Index" class="btn btn-light border rounded-3 px-3" title="Sıfırla">Temizle</a>
                 </div>
 
             </form>
@@ -101,6 +186,7 @@
                                 <th class="py-3">Dosya</th>
                                 <th class="py-3">Yükleme Tarihi</th>
                                 <th class="py-3">Staj Tarih Aralığı</th>
+                                <th class="py-3">Google Form</th>
                                 <th class="py-3">Statü</th>
                                 <th class="py-3 pe-4 text-end" style="min-width: 200px;">İşlemler</th>
                             </tr>
@@ -139,6 +225,22 @@
                                         @if (item.StajBaslangicTarihi != DateTime.MinValue && item.StajBitisTarihi != DateTime.MinValue)
                                         {
                                             <span>@item.StajBaslangicTarihi.ToString("dd.MM.yyyy") - @item.StajBitisTarihi.ToString("dd.MM.yyyy")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+
+                                    <!-- Google Form Durumu -->
+                                    <td class="small py-3">
+                                        @if (item.GoogleFormGonderildiMi)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">✓ Gönderildi</span>
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(item.GoogleFormUrl))
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Bekliyor</span>
                                         }
                                         else
                                         {

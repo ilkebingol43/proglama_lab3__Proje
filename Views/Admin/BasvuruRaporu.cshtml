@@ -2,99 +2,216 @@
 
 @{
     ViewData["Title"] = "Başvuru Raporu";
-
     var ogrenci = Model.Ogrenci;
 }
 
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
-            <h2 class="fw-bold mb-1">Başvuru Raporu</h2>
+            <h2 class="fw-bold mb-1">Başvuru ve Doğrulama Raporu</h2>
             <p class="text-muted mb-0">
-                Başvuru no: @Model.Id
+                Başvuru No: #@Model.Id • Yükleme: @Model.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")
             </p>
         </div>
 
-        <a asp-controller="Admin"
-           asp-action="Index"
-           class="btn btn-outline-secondary">
-            Başvurulara Dön
-        </a>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white">
-            <h5 class="mb-0">Öğrenci Bilgileri</h5>
-        </div>
-
-        <div class="card-body">
-            <dl class="row mb-0">
-                <dt class="col-sm-4">Ad soyad</dt>
-                <dd class="col-sm-8">@(ogrenci?.Name ?? "-")</dd>
-
-                <dt class="col-sm-4">Öğrenci numarası</dt>
-                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</dd>
-
-                <dt class="col-sm-4">Bölüm</dt>
-                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "-" : ogrenci.OkuduguBolum)</dd>
-
-                <dt class="col-sm-4">E-posta</dt>
-                <dd class="col-sm-8">@(ogrenci?.Email ?? "-")</dd>
-            </dl>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white">
-            <h5 class="mb-0">Başvuru Bilgileri</h5>
-        </div>
-
-        <div class="card-body">
-            <dl class="row mb-0">
-                <dt class="col-sm-4">Durum</dt>
-                <dd class="col-sm-8">@Model.Statu</dd>
-
-                <dt class="col-sm-4">Yüklenen dosya</dt>
-                <dd class="col-sm-8">@Model.DosyaAdi</dd>
-
-                <dt class="col-sm-4">Yükleme tarihi</dt>
-                <dd class="col-sm-8">
-                    @Model.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")
-                </dd>
-
-                <dt class="col-sm-4">Staj tarihleri</dt>
-                <dd class="col-sm-8">
-                    @Model.StajBaslangicTarihi.ToString("dd.MM.yyyy")
-                    -
-                    @Model.StajBitisTarihi.ToString("dd.MM.yyyy")
-                </dd>
-
-                <dt class="col-sm-4">Seçilen günler</dt>
-                <dd class="col-sm-8">@Model.SecilenHaftalikGunler</dd>
-
-                <dt class="col-sm-4">Hesaplanan süre</dt>
-                <dd class="col-sm-8">
-                    @Model.HesaplanmısStajGunSayısı iş günü
-                </dd>
-            </dl>
-        </div>
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-header bg-white">
-            <h5 class="mb-0">Sistem Doğrulama Notu</h5>
-        </div>
-
-        <div class="card-body">
-            @if (string.IsNullOrWhiteSpace(Model.raporMesajı))
+        <div class="d-flex gap-2">
+            @if (Model.Statu == "Tamamlandi")
             {
-                <p class="text-muted mb-0">
-                    Bu başvuru için kayıtlı doğrulama notu bulunmuyor.
-                </p>
+                <a asp-controller="Admin" asp-action="Ek17" asp-route-id="@Model.Id" target="_blank" class="btn btn-success">
+                    📄 Ek-17 Oluştur
+                </a>
+                <a asp-controller="Admin" asp-action="Ek17CsvIndir" asp-route-id="@Model.Id" class="btn btn-outline-primary">
+                    📊 Ek-17 CSV İndir
+                </a>
+            }
+            <a href="@Model.DosyaYolu" target="_blank" class="btn btn-outline-dark">
+                📎 Belgeyi Aç
+            </a>
+            <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-secondary">
+                ← Başvurulara Dön
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3" role="alert">
+            @TempData["Basari"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3" role="alert">
+            @TempData["Hata"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4 mb-4">
+        <!-- Öğrenci Bilgileri -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 rounded-4 h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="fw-bold mb-0">👨‍🎓 Öğrenci Bilgileri</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-secondary">Ad Soyad</dt>
+                        <dd class="col-sm-7 fw-semibold">@(ogrenci?.Name ?? "-")</dd>
+
+                        <dt class="col-sm-5 text-secondary">Öğrenci Numarası</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</dd>
+
+                        <dt class="col-sm-5 text-secondary">T.C. Kimlik / Uyruk</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(ogrenci?.TCKimlik) ? "-" : $"{ogrenci.TCKimlik} ({ogrenci.Uyruk})")</dd>
+
+                        <dt class="col-sm-5 text-secondary">Doğum Tarihi</dt>
+                        <dd class="col-sm-7">@(ogrenci != null && ogrenci.DogumTarihi > DateTime.MinValue ? ogrenci.DogumTarihi.ToString("dd.MM.yyyy") : "-")</dd>
+
+                        <dt class="col-sm-5 text-secondary">Bölüm</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "-" : ogrenci.OkuduguBolum)</dd>
+
+                        <dt class="col-sm-5 text-secondary">E-posta</dt>
+                        <dd class="col-sm-7">@(ogrenci?.Email ?? "-")</dd>
+
+                        <dt class="col-sm-5 text-secondary">Telefon</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(ogrenci?.TelefonNumarası) ? "-" : ogrenci.TelefonNumarası)</dd>
+
+                        <dt class="col-sm-5 text-secondary">Sağlık Yardım Statüsü</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(ogrenci?.SaglikYardimStatüsü) ? "-" : ogrenci.SaglikYardimStatüsü)</dd>
+
+                        <dt class="col-sm-5 text-secondary">İkametgâh Adresi</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(ogrenci?.IkametgahAdresi) ? "-" : ogrenci.IkametgahAdresi)</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <!-- Staj & Kurum Bilgileri -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0 rounded-4 h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">🏢 Staj ve Kurum Bilgileri</h5>
+                    <span class="badge @(Model.Statu == "Tamamlandi" || Model.Statu == "Onaylandi" ? "bg-success" : Model.Statu == "Hatali_Eksik" ? "bg-danger" : "bg-warning text-dark") fs-6">
+                        @Model.Statu
+                    </span>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-secondary">Kurum / İşletme Adı</dt>
+                        <dd class="col-sm-7 fw-semibold">@(string.IsNullOrWhiteSpace(Model.KurumAdi) ? "-" : Model.KurumAdi)</dd>
+
+                        <dt class="col-sm-5 text-secondary">Öğretim Yılı / Dönem</dt>
+                        <dd class="col-sm-7">@($"{Model.OgretimYili} {Model.Yariyil}".Trim())</dd>
+
+                        <dt class="col-sm-5 text-secondary">Staj Tarih Aralığı</dt>
+                        <dd class="col-sm-7">@Model.StajBaslangicTarihi.ToString("dd.MM.yyyy") - @Model.StajBitisTarihi.ToString("dd.MM.yyyy")</dd>
+
+                        <dt class="col-sm-5 text-secondary">Haftalık Staj Günleri</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrWhiteSpace(Model.SecilenHaftalikGunler) ? "-" : Model.SecilenHaftalikGunler)</dd>
+
+                        <dt class="col-sm-5 text-secondary">Devam Etmediği Günler</dt>
+                        <dd class="col-sm-7">@Lab3_proje.Services.Ek17Servisi.DevamEtmedigiGunleriHesapla(Model.SecilenHaftalikGunler)</dd>
+
+                        <dt class="col-sm-5 text-secondary">Hesaplanan Süre</dt>
+                        <dd class="col-sm-7 fw-semibold">@Model.HesaplanmısStajGunSayısı iş günü</dd>
+
+                        <dt class="col-sm-5 text-secondary">Mühendis Sayısı</dt>
+                        <dd class="col-sm-7">
+                            @Model.MuhendisSayisi
+                            @if (!string.IsNullOrWhiteSpace(Model.MuhendisMezuniyetBolumu))
+                            {
+                                <span class="text-muted">(@Model.MuhendisMezuniyetBolumu)</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-5 text-secondary">Yüklenen Evrak</dt>
+                        <dd class="col-sm-7">@Model.DosyaAdi <span class="badge bg-light text-dark border">@Model.DosyaUzantisi</span></dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Form Otomatik Doldurma Durumu (PDF 4.6) -->
+    <div class="card shadow-sm border-0 rounded-4 mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0">📝 Google Form Otomatik Gönderim Durumu</h5>
+            @if (Model.GoogleFormGonderildiMi)
+            {
+                <span class="badge bg-success px-3 py-2">✓ Gönderildi (@Model.GoogleFormGonderimTarihi?.ToString("dd.MM.yyyy HH:mm"))</span>
+            }
+            else if (!string.IsNullOrWhiteSpace(Model.GoogleFormUrl))
+            {
+                <span class="badge bg-warning text-dark px-3 py-2">⏳ Henüz Gönderilmedi</span>
             }
             else
             {
-                <p class="mb-0" style="white-space: pre-wrap;">@Model.raporMesajı</p>
+                <span class="badge bg-secondary px-3 py-2">Link Girilmemiş</span>
+            }
+        </div>
+        <div class="card-body">
+            @if (string.IsNullOrWhiteSpace(Model.GoogleFormUrl))
+            {
+                <p class="text-muted mb-0">Öğrenci bu başvuru için Google Form URL'si girmemiş.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="text-break">
+                        <strong>Form Bağlantısı:</strong>
+                        <a href="@Model.GoogleFormUrl" target="_blank">@Model.GoogleFormUrl</a>
+                    </div>
+
+                    <form asp-controller="Admin" asp-action="GoogleFormTekrarGonder" method="post" class="m-0">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            🔄 @(Model.GoogleFormGonderildiMi ? "Tekrar Gönder" : "Şimdi Google Form'a Gönder")
+                        </button>
+                    </form>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.GoogleFormHataMesaji))
+                {
+                    <div class="alert alert-danger mt-3 mb-0">
+                        <strong>Son Gönderim Hatası:</strong> @Model.GoogleFormHataMesaji
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- Sistem Doğrulama Raporu -->
+    <div class="card shadow-sm border-0 rounded-4 mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">📋 Sistem Doğrulama Notu</h5>
+        </div>
+        <div class="card-body">
+            @if (string.IsNullOrWhiteSpace(Model.raporMesajı))
+            {
+                <p class="text-muted mb-0">Bu başvuru için kayıtlı doğrulama notu bulunmuyor.</p>
+            }
+            else
+            {
+                <div class="alert @(Model.Statu == "Hatali_Eksik" ? "alert-danger" : "alert-success") mb-0" style="white-space: pre-wrap;">@Model.raporMesajı</div>
+            }
+        </div>
+    </div>
+
+    <!-- OCR / Görüntü İşleme Çıktısı (Hat 1 - Hat 2 Köprüsü) -->
+    <div class="card shadow-sm border-0 rounded-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0">🔍 OCR / Görüntü İşleme Analiz Sonucu</h5>
+        </div>
+        <div class="card-body">
+            @if (string.IsNullOrWhiteSpace(Model.OcrSonucJson))
+            {
+                <p class="text-muted mb-0">Bu başvuru için henüz kayıtlı OCR analiz çıktısı bulunmuyor.</p>
+            }
+            else
+            {
+                <pre class="bg-light p-3 rounded-3 mb-0 small" style="max-height: 320px; overflow: auto;">@Model.OcrSonucJson</pre>
             }
         </div>
     </div>

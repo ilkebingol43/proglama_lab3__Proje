@@ -13,7 +13,16 @@
             <h2 class="fw-bold text-dark mb-1">Tamamlanan Staj Belgeleri</h2>
             <p class="text-secondary mb-0">Onaylanarak "Tamamlandı" statüsüne geçen ve kesinleşen staj evrakları.</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model != null && Model.Any())
+            {
+                <a asp-controller="Admin" asp-action="Ek17Toplu" target="_blank" class="btn btn-success fw-semibold">
+                    📄 Toplu Ek-17 Oluştur (MF-OGR-EK-17)
+                </a>
+                <a asp-controller="Admin" asp-action="Ek17CsvIndir" class="btn btn-outline-primary fw-semibold">
+                    📊 Toplu Ek-17 Excel/CSV İndir
+                </a>
+            }
             <a href="/Admin/Index" class="btn btn-outline-secondary fw-semibold">
                 ← Tüm Başvurular
             </a>
@@ -111,8 +120,17 @@
                                                asp-action="Ek17"
                                                asp-route-id="@item.Id"
                                                class="btn btn-outline-success btn-sm"
-                                               target="_blank">
-                                                Ek-17 Taslağı
+                                               target="_blank"
+                                               title="Resmî MF-OGR-EK-17 Önizle / PDF">
+                                                Ek-17 Oluştur
+                                            </a>
+
+                                            <a asp-controller="Admin"
+                                               asp-action="Ek17CsvIndir"
+                                               asp-route-id="@item.Id"
+                                               class="btn btn-outline-primary btn-sm"
+                                               title="MF-OGR-EK-17 Excel / CSV İndir">
+                                                CSV
                                             </a>
 
                                             <!-- Dosyayı İndir -->

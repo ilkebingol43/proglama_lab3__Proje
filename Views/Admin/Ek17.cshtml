@@ -1,9 +1,8 @@
-﻿@model Lab3_proje.Models.Entities.StajBasvuru
+﻿@model Lab3_proje.Services.Ek17BelgeModeli
 
 @{
     Layout = null;
-
-    var ogrenci = Model.Ogrenci;
+    int toplamSatir = Math.Max(17, Model.Satirlar.Count);
 }
 
 <!DOCTYPE html>
@@ -11,137 +10,287 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ek-17 Taslağı - @ogrenci?.Name</title>
+    <title>MF-OGR-EK-17 - Staj Başvuru Listesi</title>
 
     <style>
+        @@page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+
         body {
-            font-family: Arial, sans-serif;
-            color: #222;
+            font-family: "Times New Roman", Times, Arial, sans-serif;
+            color: #111;
             margin: 0;
-            padding: 30px;
+            padding: 20px;
+            background: #f5f6f8;
+            font-size: 12px;
+        }
+
+        .arac-cubugu {
+            max-width: 1120px;
+            margin: 0 auto 16px auto;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 9px 16px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #fff;
+            color: #111;
+            text-decoration: none;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: #0d6efd;
+            border-color: #0d6efd;
+            color: #fff;
+        }
+
+        .btn-success {
+            background: #198754;
+            border-color: #198754;
+            color: #fff;
         }
 
         .sayfa {
-            max-width: 800px;
+            max-width: 1120px;
             margin: 0 auto;
+            background: #fff;
+            padding: 24px 28px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
         }
 
-        .uyari {
-            padding: 12px;
-            background: #fff3cd;
-            border: 1px solid #e4c76b;
-            margin-bottom: 20px;
+        .ust-baslik {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 6px;
         }
 
-        h1, h2 {
+        .baslik-orta {
+            flex: 1;
             text-align: center;
         }
 
-        table {
-            border-collapse: collapse;
-            width: 100%;
-            margin-top: 25px;
+        .baslik-orta h1 {
+            font-size: 16px;
+            margin: 0 0 4px 0;
+            letter-spacing: 0.4px;
         }
 
-        th, td {
-            border: 1px solid #555;
-            padding: 10px;
+        .baslik-orta h2 {
+            font-size: 14px;
+            margin: 0 0 10px 0;
+            font-weight: bold;
+        }
+
+        .belge-kodu {
+            font-weight: bold;
+            font-size: 13px;
+            white-space: nowrap;
+            border: 1px solid #222;
+            padding: 4px 8px;
+        }
+
+        table.ek17-tablo {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-top: 6px;
+        }
+
+        table.ek17-tablo th,
+        table.ek17-tablo td {
+            border: 1px solid #222;
+            padding: 4px 5px;
+            text-align: center;
+            vertical-align: middle;
+            word-wrap: break-word;
+        }
+
+        table.ek17-tablo th {
+            background: #eef1f5;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        table.ek17-tablo td {
+            height: 21px;
+            font-size: 11px;
+        }
+
+        table.ek17-tablo td.sol {
             text-align: left;
         }
 
-        th {
-            width: 40%;
-            background: #f2f2f2;
+        .grup-baslik {
+            background: #dfe5ee !important;
+            font-size: 12px !important;
         }
 
-        .butonlar {
-            margin-bottom: 20px;
+        .dipnotlar {
+            margin-top: 10px;
+            font-size: 11px;
+            line-height: 1.5;
         }
 
-        button, a {
-            display: inline-block;
-            padding: 10px 16px;
-            margin-right: 8px;
-            border: 1px solid #555;
-            border-radius: 5px;
-            background: white;
-            color: #222;
-            text-decoration: none;
-            cursor: pointer;
+        .dipnotlar p {
+            margin: 2px 0;
+        }
+
+        .imza-alani {
+            margin-top: 18px;
+            display: flex;
+            justify-content: flex-start;
+        }
+
+        .imza-kutu {
+            width: 340px;
+            font-size: 12px;
+            line-height: 1.8;
+        }
+
+        .imza-kutu .baslik {
+            font-weight: bold;
+            text-decoration: underline;
+            margin-top: 4px;
         }
 
         @@media print {
             body {
+                background: #fff;
                 padding: 0;
             }
 
-            .butonlar {
+            .arac-cubugu {
                 display: none;
+            }
+
+            .sayfa {
+                box-shadow: none;
+                padding: 0;
+                max-width: none;
             }
         }
     </style>
 </head>
 <body>
+    <div class="arac-cubugu">
+        <button type="button" class="btn btn-primary" onclick="window.print()">
+            🖨️ Yazdır / PDF Olarak Kaydet
+        </button>
+
+        <a class="btn btn-success"
+           asp-controller="Admin"
+           asp-action="Ek17CsvIndir"
+           asp-route-id="@Model.TekilBasvuruId">
+            📊 Excel / CSV Olarak İndir (MF-OGR-EK-17)
+        </a>
+
+        <a class="btn" asp-controller="Admin" asp-action="Tamamlananlar">
+            ← Tamamlananlara Dön
+        </a>
+    </div>
+
     <main class="sayfa">
-        <div class="butonlar">
-            <button type="button" onclick="window.print()">
-                Yazdır / PDF Olarak Kaydet
-            </button>
-
-            <a asp-controller="Admin" asp-action="Tamamlananlar">
-                Geri Dön
-            </a>
+        <div class="ust-baslik">
+            <div style="width: 110px;"></div>
+            <div class="baslik-orta">
+                <h1>KOCAELİ ÜNİVERSİTESİ @Model.BolumAdi MÜHENDİSLİĞİ BÖLÜMÜ</h1>
+                <h2>@Model.EgitimOgretimDonemi EĞİTİM ÖĞRETİM DÖNEMİ STAJ BAŞVURU LİSTESİ</h2>
+            </div>
+            <div class="belge-kodu">MF-OGR-EK-17</div>
         </div>
 
-        <div class="uyari">
-            <strong>Taslak:</strong> Bu sayfa mevcut başvuru bilgileriyle
-            oluşturulmuştur. Resmî Ek-17 şablonu sisteme eklenince
-            belge düzeni güncellenecektir.
-        </div>
-
-        <h1>Staj Başvuru Bilgileri</h1>
-        <h2>Ek-17 Hazırlık Taslağı</h2>
-
-        <table>
+        <table class="ek17-tablo">
+            <thead>
+                <tr>
+                    <th colspan="6" class="grup-baslik">Öğrenci Bilgileri</th>
+                    <th colspan="5" class="grup-baslik">Staj Bilgileri</th>
+                    <th colspan="1" class="grup-baslik">İşletme Bilgileri</th>
+                </tr>
+                <tr>
+                    <th style="width: 4%;">Sıra No</th>
+                    <th style="width: 9%;">Adı</th>
+                    <th style="width: 9%;">Soyadı</th>
+                    <th style="width: 11%;">* T.C. No<br />Uyruğu</th>
+                    <th style="width: 8%;">Doğum Tarihi</th>
+                    <th style="width: 9%;">**Sağlık Yardım Statüsü</th>
+                    <th style="width: 8%;">Staj Başlangıç Tarihi</th>
+                    <th style="width: 8%;">Staj Bitiş Tarihi</th>
+                    <th style="width: 6%;">Staj Yaptığı Gün Sayısı</th>
+                    <th style="width: 10%;">Devam Etmediği Günler</th>
+                    <th style="width: 6%;">***Yurtdışı Stajı mı? (E/H)</th>
+                    <th style="width: 12%;">İşletme Adı-Adresi</th>
+                </tr>
+            </thead>
             <tbody>
-                <tr>
-                    <th>Öğrenci adı soyadı</th>
-                    <td>@(ogrenci?.Name ?? "-")</td>
-                </tr>
-                <tr>
-                    <th>Öğrenci numarası</th>
-                    <td>@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</td>
-                </tr>
-                <tr>
-                    <th>Bölüm</th>
-                    <td>@(string.IsNullOrWhiteSpace(ogrenci?.OkuduguBolum) ? "-" : ogrenci.OkuduguBolum)</td>
-                </tr>
-                <tr>
-                    <th>E-posta</th>
-                    <td>@(ogrenci?.Email ?? "-")</td>
-                </tr>
-                <tr>
-                    <th>Staj başlangıç tarihi</th>
-                    <td>@Model.StajBaslangicTarihi.ToString("dd.MM.yyyy")</td>
-                </tr>
-                <tr>
-                    <th>Staj bitiş tarihi</th>
-                    <td>@Model.StajBitisTarihi.ToString("dd.MM.yyyy")</td>
-                </tr>
-                <tr>
-                    <th>Seçilen staj günleri</th>
-                    <td>@Model.SecilenHaftalikGunler</td>
-                </tr>
-                <tr>
-                    <th>Hesaplanan staj gün sayısı</th>
-                    <td>@Model.HesaplanmısStajGunSayısı iş günü</td>
-                </tr>
-                <tr>
-                    <th>Başvuru durumu</th>
-                    <td>Tamamlandı</td>
-                </tr>
+                @for (int i = 0; i < toplamSatir; i++)
+                {
+                    if (i < Model.Satirlar.Count)
+                    {
+                        var satir = Model.Satirlar[i];
+                        <tr>
+                            <td>@satir.SiraNo</td>
+                            <td class="sol">@satir.Adi</td>
+                            <td class="sol">@satir.Soyadi</td>
+                            <td>@satir.TcNoVeUyruk</td>
+                            <td>@satir.DogumTarihi</td>
+                            <td>@satir.SaglikYardimStatusu</td>
+                            <td>@satir.StajBaslangicTarihi</td>
+                            <td>@satir.StajBitisTarihi</td>
+                            <td>@satir.StajGunSayisi</td>
+                            <td>@satir.DevamEtmedigiGunler</td>
+                            <td>@satir.YurtdisiStajiMi</td>
+                            <td class="sol">@satir.IsletmeAdiAdresi</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                    }
+                }
             </tbody>
         </table>
+
+        <div class="dipnotlar">
+            <p>* 99 ile başlayan T.C. Numaraları Yabancı Uyruk olup, uyruk bilgisinin yazılması gerekmektedir.</p>
+            <p>** Ek-16 formunda öğrencinin işaretlediği rakam yazılacaktır. (25 Yaşından Gün Almış Erkek Öğrenciler 6 nolu Sağlık Statüsünü İşaretler)</p>
+            <p>*** E İse Öğrenci Kendi İmkanlarıyla SGK Yaptırır</p>
+        </div>
+
+        <div class="imza-alani">
+            <div class="imza-kutu">
+                <div><strong>Tarih :</strong> @Model.DuzenlemeTarihi.ToString("dd.MM.yyyy")</div>
+                <div class="baslik">Düzenleyenin</div>
+                <div><strong>Adı-Soyadı :</strong> @(string.IsNullOrWhiteSpace(Model.DuzenleyenAdSoyad) ? "........................................" : Model.DuzenleyenAdSoyad)</div>
+                <div><strong>Telefon :</strong> ........................................</div>
+                <div><strong>İmza :</strong> ........................................</div>
+            </div>
+        </div>
     </main>
 </body>
 </html>

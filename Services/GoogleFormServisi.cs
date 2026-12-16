@@ -147,12 +147,17 @@ namespace Lab3_proje.Services
             var ogr = basvuru.Ogrenci;
 
             string adSoyad = ogr?.Name ?? "";
+            var (adi, soyadi) = Ek17Servisi.AdSoyadAyir(adSoyad);
             string ogrNo = !string.IsNullOrWhiteSpace(ogr?.OgrenciNo) ? ogr.OgrenciNo : (ogr?.UserName ?? "");
             string tc = ogr?.TCKimlik ?? "";
+            string uyruk = ogr?.Uyruk ?? "TC";
+            string dogumTarihi = ogr != null && ogr.DogumTarihi > DateTime.MinValue ? ogr.DogumTarihi.ToString("dd.MM.yyyy") : "";
+            string saglik = ogr?.SaglikYardimStatüsü ?? "";
             string bolum = ogr?.OkuduguBolum ?? "";
             string telefon = ogr?.TelefonNumarası ?? "";
             string eposta = ogr?.Email ?? "";
             string adres = ogr?.IkametgahAdresi ?? "";
+            string devamEtmedigiGunler = Ek17Servisi.DevamEtmedigiGunleriHesapla(basvuru.SecilenHaftalikGunler);
 
             foreach (var kv in entryler)
             {
@@ -168,22 +173,36 @@ namespace Lab3_proje.Services
                     deger = ogrNo;
                 else if ((soru.Contains("ad") && soru.Contains("soyad")) || soru.Contains("ogrenci ad"))
                     deger = adSoyad;
+                else if (soru.Contains("soyad"))
+                    deger = soyadi;
+                else if (soru == "adi" || soru == "ad")
+                    deger = adi;
                 else if (soru.Contains("e-posta") || soru.Contains("eposta") || soru.Contains("mail"))
                     deger = eposta;
                 else if (soru.Contains("telefon") || soru.Contains("iletisim") || soru.Contains("tel"))
                     deger = telefon;
                 else if (soru.Contains("tc") || soru.Contains("kimlik"))
-                    deger = tc;
+                    deger = tc.StartsWith("99") ? $"{tc} ({uyruk})" : tc;
+                else if (soru.Contains("uyruk"))
+                    deger = uyruk;
+                else if (soru.Contains("dogum"))
+                    deger = dogumTarihi;
+                else if (soru.Contains("saglik"))
+                    deger = saglik;
                 else if (soru.Contains("bolum"))
                     deger = bolum;
+                else if (soru.Contains("isletme") || soru.Contains("kurum") || soru.Contains("firma") || soru.Contains("sirket") || soru.Contains("isyeri"))
+                    deger = basvuru.KurumAdi;
                 else if (soru.Contains("adres"))
                     deger = adres;
-                else if (soru.Contains("kurum") || soru.Contains("firma") || soru.Contains("sirket") || soru.Contains("isyeri"))
-                    deger = basvuru.KurumAdi;
                 else if (soru.Contains("baslangic"))
                     deger = basvuru.StajBaslangicTarihi.ToString("dd.MM.yyyy");
                 else if (soru.Contains("bitis"))
                     deger = basvuru.StajBitisTarihi.ToString("dd.MM.yyyy");
+                else if (soru.Contains("devam etmedigi"))
+                    deger = devamEtmedigiGunler;
+                else if (soru.Contains("yurtdisi"))
+                    deger = "H";
                 else if (soru.Contains("gun sayisi") || soru.Contains("sure") || soru.Contains("is gunu"))
                     deger = basvuru.HesaplanmısStajGunSayısı.ToString();
                 else if (soru.Contains("haftalik") || soru.Contains("staj gunleri"))
