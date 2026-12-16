@@ -10,6 +10,7 @@ using Lab3_proje.Models.Entities;
 using Lab3_proje.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
 using Lab3_proje.Services.Validation;
+using Lab3_proje.Services;
 
 namespace Lab3_proje.Controllers
 {
@@ -188,8 +189,17 @@ namespace Lab3_proje.Controllers
 
             if (!izinliUzantilar.Contains(uzanti))
             {
+
                 ModelState.AddModelError("", "Sadece Word, PDF, JPEG ve PNG dosyaları yükleyebilirsiniz.");
+                // Google Form URL geçerlilik kontrolü 
+                if (!string.IsNullOrWhiteSpace(model.GoogleFormUrl) && !GoogleFormServisi.UrlGecerliMi(model.GoogleFormUrl))
+                {
+                    ModelState.AddModelError("GoogleFormUrl", "Geçersiz Google Form URL'si! Lütfen geçerli bir forms.gle veya docs.google.com/forms bağlantısı giriniz.");
+                    return View(model);
+                }
                 return View(model);
+
+
             }
 
             // Bitiş tarihi kontrolü

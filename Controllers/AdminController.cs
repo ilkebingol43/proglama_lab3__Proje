@@ -1,6 +1,7 @@
 ﻿using Lab3_proje.Data;
 using Lab3_proje.Models.Entities;
 using Lab3_proje.Models.ViewModels;
+using Lab3_proje.Services;
 using Lab3_proje.Services.Validation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +11,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Lab3_proje.Services;
 
 namespace Lab3_proje.Controllers
 {
@@ -18,11 +20,13 @@ namespace Lab3_proje.Controllers
     public class AdminController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly GoogleFormServisi _googleFormServisi;
 
         // constructor metot
-        public AdminController(AppDbContext context)
+        public AdminController(AppDbContext context,GoogleFormServisi googleFormServisi)
         {
             _context = context;
+            _googleFormServisi = googleFormServisi;
         }
 
         // Tüm staj başvurularını listeler ve filtreler
@@ -234,7 +238,10 @@ namespace Lab3_proje.Controllers
         [HttpPost]
         public async Task<IActionResult> StatuGuncelle(int id, string yeniStatu)
         {
-            var basvuru = await _context.StajBasvurulari.FindAsync(id);
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .FirstOrDefaultAsync(b => b.Id == id);
+
             if (basvuru == null)
             {
                 TempData["Hata"] = "Başvuru bulunamadı.";
@@ -242,9 +249,30 @@ namespace Lab3_proje.Controllers
             }
 
             basvuru.Statu = yeniStatu;
-            await _context.SaveChangesAsync();
 
-            TempData["Basari"] = $"Başvuru durumu '{yeniStatu}' olarak güncellendi.";
+            // Belge "Tamamlandi" statüsüne geçtiğinde Google Form'a otomatik kaydet (PDF 4.6)
+            if (yeniStatu == "Tamamlandi" && !basvuru.GoogleFormGonderildiMi && !string.IsNullOrWhiteSpace(basvuru.GoogleFormUrl))
+            {
+                var sonuc = await _googleFormServisi.FormaGonderAsync(basvuru);
+                basvuru.GoogleFormGonderildiMi = sonuc.Basarili;
+                basvuru.GoogleFormGonderimTarihi = sonuc.Basarili ? DateTime.Now : null;
+                basvuru.GoogleFormHataMesaji = sonuc.Basarili ? null : sonuc.Mesaj;
+
+                if (sonuc.Basarili)
+                {
+                    TempData["Basari"] = $"Başvuru 'Tamamlandı' yapıldı ve bilgiler Google Form'a otomatik gönderildi!";
+                }
+                else
+                {
+                    TempData["Hata"] = $"Başvuru 'Tamamlandı' yapıldı ancak Google Form gönderilemedi: {sonuc.Mesaj}";
+                }
+            }
+            else
+            {
+                TempData["Basari"] = $"Başvuru durumu '{yeniStatu}' olarak güncellendi.";
+            }
+
+            await _context.SaveChangesAsync();
             return RedirectToAction("Index");
         }
 
