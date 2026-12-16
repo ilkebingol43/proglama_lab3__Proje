@@ -13,6 +13,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient<GoogleFormServisi>();
 
+builder.Services.AddScoped<Lab3_proje.Services.Ocr.GoogleOcrServisi>();
+
 
 // Cookie Tabanlı Kimlik Doğrulama Servisi
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme) //kullanıcının giriş yapacağı siteyi kontrol aldık
