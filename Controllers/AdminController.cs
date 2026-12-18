@@ -100,6 +100,35 @@ namespace Lab3_proje.Controllers
 
             return View(basvuru);
         }
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> OnayIncelemesiKaydet(
+    int id,
+    bool? isverenImzasi,
+    bool? isyeriKasesi,
+    bool? ogrenciImzasi,
+    bool? danismanImzasi)
+        {
+            var basvuru = await _context.StajBasvurulari
+                .FirstOrDefaultAsync(b => b.Id == id);
+
+            if (basvuru == null)
+            {
+                return NotFound();
+            }
+
+            basvuru.IsverenImzasiVarMi = isverenImzasi;
+            basvuru.IsyeriKasesiVarMi = isyeriKasesi;
+            basvuru.OgrenciImzasiVarMi = ogrenciImzasi;
+            basvuru.DanismanImzasiVarMi = danismanImzasi;
+            basvuru.OnayIncelemeTarihi = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Basari"] = "İmza ve kaşe incelemesi kaydedildi.";
+
+            return RedirectToAction(nameof(BasvuruRaporu), new { id });
+        }
 
 
         [HttpGet]

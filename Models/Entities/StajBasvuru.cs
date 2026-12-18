@@ -49,5 +49,13 @@ namespace Lab3_proje.Models.Entities
         public string? GoogleFormHataMesaji { get; set; }
         
         public string? OcrSonucJson { get; set; }
+        // null: Yönetici henüz incelemedi.
+        // true: Yönetici belgede gördü.
+        // false: Yönetici belgeyi inceledi, bulamadı.
+        public bool? IsverenImzasiVarMi { get; set; }
+        public bool? IsyeriKasesiVarMi { get; set; }
+        public bool? OgrenciImzasiVarMi { get; set; }
+        public bool? DanismanImzasiVarMi { get; set; }
+        public DateTime? OnayIncelemeTarihi { get; set; }
     }
 }

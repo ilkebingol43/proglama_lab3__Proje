@@ -152,6 +152,9 @@ namespace Lab3_proje.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("DanismanImzasiVarMi")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("DosyaAdi")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -178,6 +181,12 @@ namespace Lab3_proje.Migrations
                     b.Property<int>("HesaplanmısStajGunSayısı")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool?>("IsverenImzasiVarMi")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("IsyeriKasesiVarMi")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("KurumAdi")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -187,9 +196,6 @@ namespace Lab3_proje.Migrations
 
                     b.Property<int>("MuhendisSayisi")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("OcrSonucJson")
-                        .HasColumnType("TEXT");
 
                     b.Property<string>("OcrDurumu")
                         .HasColumnType("TEXT");
@@ -203,11 +209,20 @@ namespace Lab3_proje.Migrations
                     b.Property<string>("OcrMetni")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OcrSonucJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("OgrenciId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("OgrenciImzasiVarMi")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("OgretimYili")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("OnayIncelemeTarihi")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SecilenHaftalikGunler")
