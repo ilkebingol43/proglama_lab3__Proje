@@ -270,6 +270,7 @@ namespace Lab3_proje.Controllers
 
             // Belgeden metin tarama (DOCX ve PDF sıkıştırma çözme desteği)
             string tarananMetin = string.Empty;
+            string? ocrKonumJson = null;
             string? ocrDurumu = null;
             string? ocrHataMesaji = null;
             DateTime? ocrIslemTarihi = null;
@@ -326,13 +327,14 @@ namespace Lab3_proje.Controllers
                     CancellationTokenSource.CreateLinkedTokenSource(
                         HttpContext.RequestAborted);
 
-                zamanAsimi.CancelAfter(TimeSpan.FromSeconds(60));
-
+                zamanAsimi.CancelAfter(TimeSpan.FromMinutes(3));
                 try
                 {
-                    tarananMetin = await _ocrServisi.MetniOkuAsync(
-                        icerik,
-                        zamanAsimi.Token);
+                    var ocrSonucu = await _ocrServisi.MetniVeKonumuOkuAsync(
+                    icerik, zamanAsimi.Token);
+
+                    tarananMetin = ocrSonucu.Metin;
+                    ocrKonumJson = ocrSonucu.KonumJson;
 
                     ocrDurumu = string.IsNullOrWhiteSpace(tarananMetin)
                         ? "MetinBulunamadi"
@@ -651,6 +653,7 @@ namespace Lab3_proje.Controllers
                 MuhendisMezuniyetBolumu = model.MuhendisMezuniyetBolumu?.Trim(),
                 GoogleFormUrl = string.IsNullOrWhiteSpace(model.GoogleFormUrl)? null: model.GoogleFormUrl.Trim(),
                 OcrMetni = gorselMi ? tarananMetin : null,
+                OcrSonucJson = gorselMi ? ocrKonumJson : null,
                 OcrDurumu = ocrDurumu,
                 OcrHataMesaji = ocrHataMesaji,
                 OcrIslemTarihi = ocrIslemTarihi
