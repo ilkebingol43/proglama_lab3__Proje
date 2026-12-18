@@ -407,6 +407,7 @@ namespace Lab3_proje.Controllers
                 .FirstOrDefaultAsync(o => o.Id == ogrenciId);
 
             var uyusmazliklar = new List<string>();
+            var elleKontrolEdilecekler = new List<string>();
 
             if (ogrenci != null && !string.IsNullOrWhiteSpace(tarananMetin))
             {
@@ -488,7 +489,7 @@ namespace Lab3_proje.Controllers
 
                 if (!isimVar)
                 {
-                    uyusmazliklar.Add("Öğrenci adı belgedeki metinle uyuşmuyor");
+                    elleKontrolEdilecekler.Add("Öğrenci adı OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
                 }
 
                 // 2. Öğrenci Numarası Kontrolü (Giriş yapan öğrencinin DB'deki numarası belgede aranır)
@@ -504,7 +505,8 @@ namespace Lab3_proje.Controllers
 
                 if (!noVar)
                 {
-                    uyusmazliklar.Add("Öğrenci numarası belgedeki metinle uyuşmuyor");
+                    elleKontrolEdilecekler.Add(
+    "Öğrenci numarası OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
                 }
 
                 // 3. T.C. Kimlik No Kontrolü (DB'de veya formda 11 haneli TC varsa belgede aranır)
@@ -517,7 +519,8 @@ namespace Lab3_proje.Controllers
                     bool tcVar = normBelge.Contains(kontrolEdilecekTc) || tarananMetin.Contains(kontrolEdilecekTc);
                     if (!tcVar)
                     {
-                        uyusmazliklar.Add("T.C. Kimlik No belgedeki metinle uyuşmuyor");
+                        elleKontrolEdilecekler.Add(
+    "T.C. kimlik numarası OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
                     }
                 }
 
@@ -531,7 +534,9 @@ namespace Lab3_proje.Controllers
 
                 if (!tarihVar)
                 {
-                    uyusmazliklar.Add("Staj başlangıç tarihi belgede bulunamadı");
+                    elleKontrolEdilecekler.Add(
+    "Staj başlangıç tarihi OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
+
                 }
 
                 // 4. Hesaplanan Staj Gün Sayısı Kontrolü (PDF 6.3: Hesaplanan günler belgeyle karşılaştırılır)
@@ -540,7 +545,8 @@ namespace Lab3_proje.Controllers
 
                 if (!gunSayisiVar)
                 {
-                    uyusmazliklar.Add($"Hesaplanan staj gün sayısı ({hesaplananGun} iş günü) belgedeki gün sayısıyla uyuşmuyor");
+                    elleKontrolEdilecekler.Add(
+    $"Hesaplanan {hesaplananGun} iş günü OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
                 }
 
                 // 5. Kurum / Firma Adı Kontrolü (Çapraz Doğrulama)
@@ -561,7 +567,8 @@ namespace Lab3_proje.Controllers
 
                     if (!kurumVar)
                     {
-                        uyusmazliklar.Add("Kurum / Firma adı belgede bulunamadı");
+                        elleKontrolEdilecekler.Add(
+     "Kurum / firma adı OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
                     }
                 }
             }
@@ -580,7 +587,7 @@ namespace Lab3_proje.Controllers
                 belirlenenStatu = "Inceleniyor";
                 raporMesaji =
                     "OCR teknik bir hata nedeniyle tamamlanamadı. " +
-                    "Başvuru otomatik onaylanmadı; yönetici incelemesi gerekiyor.";
+                    "Başvuru yönetici tarafından incelenmelidir.";
             }
             else if (string.IsNullOrWhiteSpace(tarananMetin))
             {
@@ -593,17 +600,19 @@ namespace Lab3_proje.Controllers
             {
                 belirlenenStatu = "Hatali_Eksik";
                 raporMesaji =
-                    "Ön kontrolde tespit edilen uyuşmazlıklar: " +
-                    string.Join("; ", uyusmazliklar) +
-                    $". Dönem: {model.OgretimYili} {model.Yariyil}";
+                    "Form ile kayıtlı öğrenci bilgileri arasında uyuşmazlıklar: " +
+                    string.Join("; ", uyusmazliklar) + ".";
             }
             else
             {
                 belirlenenStatu = "Inceleniyor";
-                raporMesaji =
-                    "Metin okundu ve mevcut ön kontrollerde uyuşmazlık bulunmadı. " +
-                    "Bu sonuç tüm belge alanlarının doğrulandığı anlamına gelmez. " +
-                    "Yönetici incelemesi bekleniyor.";
+
+                raporMesaji = elleKontrolEdilecekler.Count > 0
+                    ? "OCR ön kontrolünde elle incelenecek alanlar: " +
+                      string.Join("; ", elleKontrolEdilecekler) + "."
+                    : "OCR ön kontrolünde aranan değerler metinde görüldü. " +
+                      "Alanların doğru kutuda bulunması ve belge onayları " +
+                      "yönetici tarafından incelenmelidir.";
             }
 
             // Dosyayı wwwroot/uploads klasörüne kaydetme

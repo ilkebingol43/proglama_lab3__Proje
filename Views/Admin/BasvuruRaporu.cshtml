@@ -137,10 +137,173 @@
 
                 @if (!string.IsNullOrWhiteSpace(Model.OcrMetni))
                 {
-                    <h6>Belgeden okunan metin</h6>
+                    var ocrMetni = Model.OcrMetni;
+                    var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
-                    <pre class="border rounded p-3 bg-light"
-                         style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.OcrMetni</pre>
+                    string MetniHazirla(string? deger)
+                    {
+                        return System.Text.RegularExpressions.Regex
+                            .Replace((deger ?? "").ToUpper(turkce), @"\s+", " ")
+                            .Trim();
+                    }
+
+                    var aramaMetni = MetniHazirla(ocrMetni);
+
+                    bool MetindeVarMi(string? deger)
+                    {
+                        var aranan = MetniHazirla(deger);
+                        return aranan.Length > 0 && aramaMetni.Contains(aranan);
+                    }
+
+                    bool NumaraMetindeVarMi(string? deger)
+                    {
+                        var aranan = (deger ?? "").Trim();
+
+                        return aranan.Length > 0 &&
+                            System.Text.RegularExpressions.Regex.IsMatch(
+                                ocrMetni,
+                                @"(?<!\d)" +
+                                System.Text.RegularExpressions.Regex.Escape(aranan) +
+                                @"(?!\d)");
+                    }
+
+                    var ogrenciNumarasi = string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo)
+                        ? ogrenci?.UserName
+                        : ogrenci.OgrenciNo;
+
+                    var dogumTarihi = ogrenci != null &&
+                  ogrenci.DogumTarihi != DateTime.MinValue
+    ? ogrenci.DogumTarihi.ToString("dd.MM.yyyy")
+    : "";
+
+                    var oncekiStajGunu = ogrenci != null
+                        ? ogrenci.OncekiStajGünSayisi.ToString()
+                        : "";
+
+                    var hesaplananStajGunu = Model.HesaplanmısStajGunSayısı.ToString();
+
+                    var alanlar = new (string Alan, string Beklenen, bool Goruldu)[]
+                    {
+    (
+        "Öğrenci adı soyadı",
+        ogrenci?.Name ?? "",
+        MetindeVarMi(ogrenci?.Name)
+    ),
+    (
+        "Öğrenci numarası",
+        ogrenciNumarasi ?? "",
+        NumaraMetindeVarMi(ogrenciNumarasi)
+    ),
+    (
+        "T.C. kimlik numarası",
+        ogrenci?.TCKimlik ?? "",
+        NumaraMetindeVarMi(ogrenci?.TCKimlik)
+    ),
+    (
+        "Doğum tarihi",
+        dogumTarihi,
+        MetindeVarMi(dogumTarihi)
+    ),
+    (
+        "Bölüm",
+        ogrenci?.OkuduguBolum ?? "",
+        MetindeVarMi(ogrenci?.OkuduguBolum)
+    ),
+    (
+        "E-posta",
+        ogrenci?.Email ?? "",
+        MetindeVarMi(ogrenci?.Email)
+    ),
+    (
+        "Telefon",
+        ogrenci?.TelefonNumarası ?? "",
+        MetindeVarMi(ogrenci?.TelefonNumarası)
+    ),
+    (
+        "İkametgâh adresi",
+        ogrenci?.IkametgahAdresi ?? "",
+        MetindeVarMi(ogrenci?.IkametgahAdresi)
+    ),
+    (
+        "Öğretim yılı",
+        Model.OgretimYili,
+        MetindeVarMi(Model.OgretimYili)
+    ),
+    (
+        "Önceki staj gün sayısı",
+        oncekiStajGunu,
+        oncekiStajGunu != "0" &&
+        NumaraMetindeVarMi(oncekiStajGunu)
+    ),
+    (
+        "Kurum / firma adı",
+        Model.KurumAdi,
+        MetindeVarMi(Model.KurumAdi)
+    ),
+    (
+        "Staj başlangıç tarihi",
+        Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"),
+        MetindeVarMi(Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"))
+    ),
+    (
+        "Staj bitiş tarihi",
+        Model.StajBitisTarihi.ToString("dd.MM.yyyy"),
+        MetindeVarMi(Model.StajBitisTarihi.ToString("dd.MM.yyyy"))
+    ),
+    (
+        "Hesaplanan staj gün sayısı",
+        hesaplananStajGunu,
+        Model.HesaplanmısStajGunSayısı > 0 &&
+        NumaraMetindeVarMi(hesaplananStajGunu)
+    )
+                    };
+
+                    <h6>OCR alan kontrolü</h6>
+                    <p class="text-muted">
+                        Bu tablo, kayıtlı bilgilerin okunan metinde aranmasının sonucudur.
+                        Görülemeyen alanlar yönetici tarafından belgenin üzerinde kontrol edilmelidir.
+                    </p>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Alan</th>
+                                    <th>Kayıtlı bilgi</th>
+                                    <th>OCR kontrolü</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var alan in alanlar)
+                                {
+                                    <tr>
+                                        <td>@alan.Alan</td>
+                                        <td>@(string.IsNullOrWhiteSpace(alan.Beklenen) ? "-" : alan.Beklenen)</td>
+                                        <td>
+                                            @if (string.IsNullOrWhiteSpace(alan.Beklenen))
+                                            {
+                                                <span class="badge bg-secondary">Kayıtlı bilgi yok</span>
+                                            }
+                                            else if (alan.Goruldu)
+                                            {
+                                                <span class="badge bg-success">Metinde görüldü</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Elle kontrol et</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <details class="mt-3">
+                        <summary>OCR ile okunan metnin tamamını göster</summary>
+                        <pre class="border rounded p-3 bg-light mt-2"
+                             style="white-space: pre-wrap; overflow-wrap: anywhere;">@Model.OcrMetni</pre>
+                    </details>
                 }
             }
         </div>
