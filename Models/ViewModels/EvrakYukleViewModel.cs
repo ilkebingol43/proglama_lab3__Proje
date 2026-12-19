@@ -49,12 +49,19 @@ namespace Lab3_proje.Models.ViewModels
         public int OncekiStajGunSayisi { get; set; } = 0;
 
         [Display(Name = "Sağlık Yardımı Statüsü")]
-        public string SaglikYardimStatusu { get; set; } = "Aileden Sağlık Yardımı Alıyor";
-
+        [Required(ErrorMessage = "Sağlık yardımı statüsünü seçiniz.")]
+        public string SaglikYardimStatusu { get; set; } = string.Empty;
         // --- 2. KURUM / İŞ YERİ BİLGİLERİ ---
         [Required(ErrorMessage = "Staj yapılacak kurum / firma adı zorunludur.")]
         [Display(Name = "Staj Yapılacak Kurum / Şirket Adı")]
         public string KurumAdi { get; set; } = string.Empty;
+        [Required(ErrorMessage = "İşletme adresini giriniz.")]
+        [Display(Name = "İşletme Adresi")]
+        public string KurumAdresi { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Yurtdışı stajı seçimini yapınız.")]
+        [Display(Name = "Yurtdışı Stajı mı?")]
+        public bool? YurtdisiStajMi { get; set; }
 
         [Required(ErrorMessage = "Mühendis sayısı girmek zorunludur.")]
         [Range(1, 1000, ErrorMessage = "Mühendis sayısı en az 1 olmalıdır.")]

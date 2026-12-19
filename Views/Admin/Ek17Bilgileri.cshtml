@@ -1,0 +1,89 @@
+﻿@model Lab3_proje.Models.Entities.StajBasvuru
+
+@{
+    ViewData["Title"] = "EK-17 Bilgileri";
+}
+
+<div class="container my-4">
+    <h2>EK-17 Bilgileri</h2>
+    <p>Başvuru no: @Model.Id — @Model.Ogrenci?.Name</p>
+
+    @if (TempData["Hata"] is string hata)
+    {
+        <div class="alert alert-danger">@hata</div>
+    }
+    @if (TempData["Basari"] is string basari)
+    {
+        <div class="alert alert-success">@basari</div>
+    }
+
+    <p class="text-muted">
+        Değerleri yüklenen EK-16 ve gerçek staj bilgilerine bakarak girin.
+        Bilinmeyen bir değeri tahmin ederek doldurmayın.
+    </p>
+
+    <form asp-controller="Admin" asp-action="Ek17BilgileriKaydet" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+
+        <div class="mb-3">
+            <label for="saglikNo" class="form-label">Sağlık yardımı statüsü</label>
+            <select id="saglikNo" name="saglikNo" class="form-select" required>
+                <option value="">EK-16'ya göre seçin</option>
+                @for (int no = 1; no <= 6; no++)
+                {
+                    <option value="@no"
+                            selected="@(Model.Ogrenci?.SaglikYardimStatüsü == no.ToString())">
+                        @no
+                    </option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="devamEtmedigiGunSayisi" class="form-label">
+                Devam etmediği gün sayısı
+            </label>
+            <input id="devamEtmedigiGunSayisi"
+                   name="devamEtmedigiGunSayisi"
+                   type="number"
+                   min="0"
+                   max="@Model.HesaplanmısStajGunSayısı"
+                   value="@Model.DevamEtmedigiGunSayisi"
+                   class="form-control"
+                   required />
+            <small class="text-muted">Gerçekten hiç devamsızlık yoksa 0 girin.</small>
+        </div>
+
+        <div class="mb-3">
+            <label for="yurtdisiStajMi" class="form-label">Yurtdışı stajı mı?</label>
+            <select id="yurtdisiStajMi" name="yurtdisiStajMi"
+                    class="form-select" required>
+                <option value="">Seçin</option>
+                <option value="false" selected="@(Model.YurtdisiStajMi == false)">
+                    Hayır
+                </option>
+                <option value="true" selected="@(Model.YurtdisiStajMi == true)">
+                    Evet
+                </option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="kurumAdi" class="form-label">İşletme adı</label>
+            <input id="kurumAdi" name="kurumAdi"
+                   value="@Model.KurumAdi"
+                   class="form-control" required />
+        </div>
+
+        <div class="mb-3">
+            <label for="kurumAdresi" class="form-label">İşletme adresi</label>
+            <textarea id="kurumAdresi" name="kurumAdresi"
+                      class="form-control" rows="3"
+                      required>@Model.KurumAdresi</textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">EK-17 bilgilerini kaydet</button>
+        <a asp-action="Tamamlananlar" class="btn btn-outline-secondary">Geri dön</a>
+    </form>
+</div>

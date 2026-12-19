@@ -38,6 +38,9 @@ namespace Lab3_proje.Models.Entities
 
         // Ek-17 ve Kurum / Dönem Bilgileri
         public string KurumAdi { get; set; } = string.Empty;
+        public string? KurumAdresi { get; set; }
+        public bool? YurtdisiStajMi { get; set; }
+        public int? DevamEtmedigiGunSayisi { get; set; }
         public string OgretimYili { get; set; } = string.Empty;
         public string Yariyil { get; set; } = string.Empty;
         public int MuhendisSayisi { get; set; } = 1;

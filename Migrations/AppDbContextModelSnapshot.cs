@@ -155,6 +155,9 @@ namespace Lab3_proje.Migrations
                     b.Property<bool?>("DanismanImzasiVarMi")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("DevamEtmedigiGunSayisi")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("DosyaAdi")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -189,6 +192,9 @@ namespace Lab3_proje.Migrations
 
                     b.Property<string>("KurumAdi")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KurumAdresi")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("MuhendisMezuniyetBolumu")
@@ -245,6 +251,9 @@ namespace Lab3_proje.Migrations
 
                     b.Property<DateTime>("YuklemeTarihi")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool?>("YurtdisiStajMi")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("raporMesajı")
                         .HasColumnType("TEXT");

@@ -465,7 +465,6 @@ namespace Lab3_proje.Controllers
                 if (string.IsNullOrWhiteSpace(ogrenci.IkametgahAdresi) && !string.IsNullOrWhiteSpace(model.IkametgahAdresi)) ogrenci.IkametgahAdresi = model.IkametgahAdresi.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.Uyruk) && !string.IsNullOrWhiteSpace(model.Uyruk)) ogrenci.Uyruk = model.Uyruk.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.OkuduguBolum) && !string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OkuduguBolum = model.Bolum.Trim();
-                if (string.IsNullOrWhiteSpace(ogrenci.SaglikYardimStatüsü) && !string.IsNullOrWhiteSpace(model.SaglikYardimStatusu)) ogrenci.SaglikYardimStatüsü = model.SaglikYardimStatusu.Trim();
                 if (ogrenci.DogumTarihi == DateTime.MinValue && model.DogumTarihi.HasValue && model.DogumTarihi.Value > DateTime.MinValue) ogrenci.DogumTarihi = model.DogumTarihi.Value;
                 if (ogrenci.OncekiStajGünSayisi == 0 && model.OncekiStajGunSayisi > 0) ogrenci.OncekiStajGünSayisi = model.OncekiStajGunSayisi;
 
@@ -526,29 +525,86 @@ namespace Lab3_proje.Controllers
                     }
                 }
 
-                // 3. Staj Başlangıç Tarihi veya Yılı Kontrolü
-                string formatGunAyYil = model.StajBaslangicTarihi.ToString("dd.MM.yyyy");
-                string formatYil = model.StajBaslangicTarihi.ToString("yyyy");
-                bool tarihVar = normBelge.Contains(MetinNormallestir(formatGunAyYil)) ||
-                                normBelge.Contains(formatYil) ||
-                                tarananMetin.Contains(formatGunAyYil) ||
-                                tarananMetin.Contains(formatYil);
+                // Tarihleri ve staj gününü EK-16 üzerindeki ilgili kutudan kontrol et.
+                // OCR kutuyu okuyamazsa sonucu eşleşmiş sayma; yöneticiye bırak.
+                var baslangicKutusu =
+                    OcrSatirKontrolu.EtiketinSagindakiMetin(
+                        ocrKonumJson,
+                        "Staj", "Başlama", "Tarihi");
 
-                if (!tarihVar)
+                var bitisKutusu =
+                    OcrSatirKontrolu.EtiketinSagindakiMetin(
+                        ocrKonumJson,
+                        "Staj", "Bitiş", "Tarihi");
+
+                var gunSayisiKutusu =
+                    OcrSatirKontrolu.EtiketinSagindakiMetin(
+                        ocrKonumJson,
+                        true,
+                        "STAJ", "GÜN", "SAYISI");
+
+                bool KutudakiTarihEslesiyor(
+                    OcrSatirKontrolu.Sonuc kutu,
+                    DateTime beklenenTarih)
                 {
-                    elleKontrolEdilecekler.Add(
-    "Staj başlangıç tarihi OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
+                    if (!kutu.EtiketBulundu ||
+                        string.IsNullOrWhiteSpace(kutu.OkunanMetin))
+                    {
+                        return false;
+                    }
 
+                    // Örnek: "30 / 1 / 2027" -> "30/1/2027"
+                    string okunan = System.Text.RegularExpressions.Regex.Replace(
+                        kutu.OkunanMetin.Trim(),
+                        @"\s*[/.\-]\s*",
+                        "/");
+
+                    string[] bicimler =
+                    {
+        "d/M/yyyy",
+        "dd/MM/yyyy"
+    };
+
+                    return DateTime.TryParseExact(
+                        okunan,
+                        bicimler,
+                        System.Globalization.CultureInfo.GetCultureInfo("tr-TR"),
+                        System.Globalization.DateTimeStyles.None,
+                        out var belgedeOkunanTarih)
+                        && belgedeOkunanTarih.Date == beklenenTarih.Date;
                 }
 
-                // 4. Hesaplanan Staj Gün Sayısı Kontrolü (PDF 6.3: Hesaplanan günler belgeyle karşılaştırılır)
-                bool gunSayisiVar = hesaplananGun > 0 &&
-                    System.Text.RegularExpressions.Regex.IsMatch(tarananMetin, $@"(?<!\d){hesaplananGun}(?!\d)");
-
-                if (!gunSayisiVar)
+                if (!KutudakiTarihEslesiyor(
+                        baslangicKutusu,
+                        model.StajBaslangicTarihi))
                 {
                     elleKontrolEdilecekler.Add(
-    $"Hesaplanan {hesaplananGun} iş günü OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
+                        "Staj başlangıç tarihi belgedeki kutuyla doğrulanamadı; " +
+                        "yönetici belgeyi kontrol etmeli");
+                }
+
+                if (!KutudakiTarihEslesiyor(
+                        bitisKutusu,
+                        model.StajBitisTarihi))
+                {
+                    elleKontrolEdilecekler.Add(
+                        "Staj bitiş tarihi belgedeki kutuyla doğrulanamadı; " +
+                        "yönetici belgeyi kontrol etmeli");
+                }
+
+                string okunanGunMetni =
+                    gunSayisiKutusu.OkunanMetin.Trim();
+
+                bool gunSayisiEslesiyor =
+                    gunSayisiKutusu.EtiketBulundu &&
+                    int.TryParse(okunanGunMetni, out int belgedeOkunanGun) &&
+                    belgedeOkunanGun == hesaplananGun;
+
+                if (!gunSayisiEslesiyor)
+                {
+                    elleKontrolEdilecekler.Add(
+                        $"Belgedeki staj gün sayısı hesaplanan {hesaplananGun} günle " +
+                        "doğrulanamadı; yönetici belgeyi kontrol etmeli");
                 }
 
                 // 5. Kurum / Firma Adı Kontrolü (Çapraz Doğrulama)
@@ -583,6 +639,8 @@ namespace Lab3_proje.Controllers
             {
                 return Unauthorized();
             }
+
+            ogrenci.SaglikYardimStatüsü = model.SaglikYardimStatusu.Trim();
 
             if (gorselMi && ocrDurumu == "Basarisiz")
             {
@@ -647,6 +705,8 @@ namespace Lab3_proje.Controllers
                 HesaplanmısStajGunSayısı = hesaplananGun,
                 raporMesajı = raporMesaji,
                 KurumAdi = model.KurumAdi.Trim(),
+                KurumAdresi = model.KurumAdresi.Trim(),
+                YurtdisiStajMi = model.YurtdisiStajMi,
                 OgretimYili = model.OgretimYili.Trim(),
                 Yariyil = model.Yariyil.Trim(),
                 MuhendisSayisi = model.MuhendisSayisi,

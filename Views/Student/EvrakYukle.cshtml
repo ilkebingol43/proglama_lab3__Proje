@@ -88,8 +88,13 @@
                     <div class="col-md-6">
                         <label asp-for="SaglikYardimStatusu" class="form-label fw-semibold">Sağlık Yardımı Statüsü</label>
                         <select asp-for="SaglikYardimStatusu" class="form-select form-select-lg rounded-3">
-                            <option value="Var">Var</option>
-                            <option value="Yok">Yok</option>
+                            <option value="">Seçiniz</option>
+                            <option value="1">1 - Genel sağlık sigortası kapsamındayım</option>
+                            <option value="2">2 - Anne/baba üzerinden sağlık yardımı alıyorum</option>
+                            <option value="3">3 - SSK kapsamında kendi sağlık yardımım var</option>
+                            <option value="4">4 - Bağ-Kur kapsamında kendi sağlık yardımım var</option>
+                            <option value="5">5 - Emekli Sandığı kapsamında kendi sağlık yardımım var</option>
+                            <option value="6">6 - Sosyal güvencem yok</option>
                         </select>
                         <span asp-validation-for="SaglikYardimStatusu" class="text-danger small"></span>
                     </div>
@@ -109,6 +114,29 @@
                         <input asp-for="KurumAdi" class="form-control form-control-lg rounded-3" placeholder="Örn: ASELSAN A.Ş." required />
                         <span asp-validation-for="KurumAdi" class="text-danger small"></span>
                         <small class="text-muted">Ek-16 belgesinde kaşesi bulunan kurumun tam unvanını yazınız.</small>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label asp-for="KurumAdresi" class="form-label fw-semibold">
+                            İşletme Adresi
+                        </label>
+                        <textarea asp-for="KurumAdresi"
+                                  class="form-control"
+                                  rows="2"
+                                  required></textarea>
+                        <span asp-validation-for="KurumAdresi" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="YurtdisiStajMi" class="form-label fw-semibold">
+                            Yurtdışı Stajı mı?
+                        </label>
+                        <select asp-for="YurtdisiStajMi" class="form-select" required>
+                            <option value="">Seçiniz</option>
+                            <option value="false">Hayır</option>
+                            <option value="true">Evet</option>
+                        </select>
+                        <span asp-validation-for="YurtdisiStajMi" class="text-danger small"></span>
                     </div>
 
                     <div class="col-md-6">

@@ -11,6 +11,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using ClosedXML.Excel;
 
 namespace Lab3_proje.Controllers
 {
@@ -154,6 +155,236 @@ namespace Lab3_proje.Controllers
             return View(basvuru);
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Ek17Excel(
+    string ogretimYili,
+    string yariyil,
+    int sayfa = 1)
+        {
+            if (sayfa < 1 ||
+                string.IsNullOrWhiteSpace(ogretimYili) ||
+                string.IsNullOrWhiteSpace(yariyil))
+            {
+                return BadRequest();
+            }
+
+            const int satirSayisi = 17;
+
+            var basvurular = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .Where(b =>
+                    b.Statu == "Tamamlandi" &&
+                    b.OgretimYili == ogretimYili &&
+                    b.Yariyil == yariyil)
+                .OrderBy(b => b.Ogrenci != null
+                    ? b.Ogrenci.Name
+                    : "")
+                .ThenBy(b => b.Id)
+                .Skip((sayfa - 1) * satirSayisi)
+                .Take(satirSayisi)
+                .ToListAsync();
+
+            if (basvurular.Count == 0)
+            {
+                TempData["Hata"] = "EK-17 için tamamlanan başvuru bulunamadı.";
+                return RedirectToAction(nameof(Tamamlananlar));
+            }
+
+            var eksikKayitlar = basvurular
+    .Where(b =>
+        !int.TryParse(b.Ogrenci?.SaglikYardimStatüsü, out int saglikNo) ||
+        saglikNo < 1 || saglikNo > 6 ||
+        !b.DevamEtmedigiGunSayisi.HasValue ||
+        !b.YurtdisiStajMi.HasValue ||
+        string.IsNullOrWhiteSpace(b.KurumAdi) ||
+        string.IsNullOrWhiteSpace(b.KurumAdresi))
+    .Select(b => b.Id)
+    .ToList();
+
+            if (eksikKayitlar.Count > 0)
+            {
+                TempData["Hata"] =
+                    "EK-17 bilgileri eksik başvuru numaraları: " +
+                    string.Join(", ", eksikKayitlar) +
+                    ". Önce 'EK-17 bilgileri' ekranından tamamlayın.";
+
+                return RedirectToAction(nameof(Tamamlananlar));
+            }
+
+            var sablonYolu = Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Templates",
+                "Ek17.xlsx");
+
+            if (!System.IO.File.Exists(sablonYolu))
+            {
+                TempData["Hata"] = "EK-17 Excel şablonu Templates/Ek17.xlsx konumunda bulunamadı.";
+                return RedirectToAction(nameof(Tamamlananlar));
+            }
+
+            using var kitap = new XLWorkbook(sablonYolu);
+            var sayfa1 = kitap.Worksheet("Ek17 Formu");
+
+            var bolum = basvurular[0].Ogrenci?.OkuduguBolum;
+            sayfa1.Cell("B2").Value =
+                $"KOCAELİ ÜNİVERSİTESİ {bolum ?? "........"} BÖLÜMÜ";
+
+            sayfa1.Cell("B3").Value =
+                $"{ogretimYili} {yariyil} EĞİTİM ÖĞRETİM DÖNEMİ STAJ BAŞVURU LİSTESİ";
+
+            for (int i = 0; i < basvurular.Count; i++)
+            {
+                var basvuru = basvurular[i];
+                var ogrenci = basvuru.Ogrenci;
+                int satir = 6 + i;
+
+                var adSoyad = (ogrenci?.Name ?? "").Trim();
+                int sonBosluk = adSoyad.LastIndexOf(' ');
+                string ad = sonBosluk >= 0
+                    ? adSoyad[..sonBosluk]
+                    : adSoyad;
+                string soyad = sonBosluk >= 0
+                    ? adSoyad[(sonBosluk + 1)..]
+                    : "";
+
+                sayfa1.Cell(satir, 2).Value =
+                    (sayfa - 1) * satirSayisi + i + 1;
+                sayfa1.Cell(satir, 3).Value = ad;
+                sayfa1.Cell(satir, 4).Value = soyad;
+
+                var tcVeUyruk = ogrenci?.TCKimlik ?? "";
+                if (ogrenci?.Uyruk != null &&
+                    ogrenci.Uyruk != "TC" &&
+                    ogrenci.Uyruk != "T.C.")
+                {
+                    tcVeUyruk += " / " + ogrenci.Uyruk;
+                }
+
+                sayfa1.Cell(satir, 5).Value = tcVeUyruk;
+
+                if (ogrenci != null &&
+                    ogrenci.DogumTarihi != DateTime.MinValue)
+                {
+                    sayfa1.Cell(satir, 6).Value =
+                        ogrenci.DogumTarihi;
+                    sayfa1.Cell(satir, 6).Style.NumberFormat.Format =
+                        "dd.MM.yyyy";
+                }
+
+                if (int.TryParse(
+                        ogrenci?.SaglikYardimStatüsü,
+                        out int saglikNo) &&
+                    saglikNo >= 1 &&
+                    saglikNo <= 6)
+                {
+                    sayfa1.Cell(satir, 7).Value = saglikNo;
+                    sayfa1.Cell(satir, 7).Style.NumberFormat.Format = "0";
+                }
+
+                sayfa1.Cell(satir, 8).Value =
+                    basvuru.StajBaslangicTarihi;
+                sayfa1.Cell(satir, 9).Value =
+                    basvuru.StajBitisTarihi;
+                sayfa1.Cell(satir, 8).Style.NumberFormat.Format =
+                    "dd.MM.yyyy";
+                sayfa1.Cell(satir, 9).Style.NumberFormat.Format =
+                    "dd.MM.yyyy";
+                sayfa1.Column(8).Width = 16; // Başlangıç tarihi
+                sayfa1.Column(9).Width = 16; // Bitiş tarihi
+
+                sayfa1.Cell(satir, 10).Value =
+                    basvuru.HesaplanmısStajGunSayısı;
+
+                if (basvuru.DevamEtmedigiGunSayisi.HasValue)
+                {
+                    sayfa1.Cell(satir, 11).Value =
+                        basvuru.DevamEtmedigiGunSayisi.Value;
+                }
+
+                if (basvuru.YurtdisiStajMi.HasValue)
+                {
+                    sayfa1.Cell(satir, 12).Value =
+                        basvuru.YurtdisiStajMi.Value ? "E" : "H";
+                }
+
+                sayfa1.Cell(satir, 13).Value =
+                    string.IsNullOrWhiteSpace(basvuru.KurumAdresi)
+                        ? basvuru.KurumAdi
+                        : basvuru.KurumAdi + Environment.NewLine +
+                          basvuru.KurumAdresi;
+                sayfa1.Cell(satir, 13).Style.Alignment.WrapText = true;
+            }
+
+            using var cikti = new MemoryStream();
+            kitap.SaveAs(cikti);
+
+            return File(
+                cikti.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Ek17.xlsx");
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Ek17Bilgileri(int id)
+        {
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .FirstOrDefaultAsync(b => b.Id == id && b.Statu == "Tamamlandi");
+
+            return basvuru == null ? NotFound() : View(basvuru);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Ek17BilgileriKaydet(
+            int id,
+            int? saglikNo,
+            int? devamEtmedigiGunSayisi,
+            bool? yurtdisiStajMi,
+            string? kurumAdi,
+            string? kurumAdresi)
+        {
+            var basvuru = await _context.StajBasvurulari
+                .Include(b => b.Ogrenci)
+                .FirstOrDefaultAsync(b => b.Id == id && b.Statu == "Tamamlandi");
+
+            if (basvuru == null || basvuru.Ogrenci == null)
+                return NotFound();
+
+            var hatalar = new List<string>();
+
+            if (!saglikNo.HasValue || saglikNo.Value < 1 || saglikNo.Value > 6)
+                hatalar.Add("Sağlık statüsünü EK-16'ya göre 1–6 arasından seçin");
+
+            if (!devamEtmedigiGunSayisi.HasValue ||
+                devamEtmedigiGunSayisi.Value < 0 ||
+                devamEtmedigiGunSayisi.Value > basvuru.HesaplanmısStajGunSayısı)
+                hatalar.Add("Devam edilmeyen gün sayısını kontrol edin");
+
+            if (!yurtdisiStajMi.HasValue)
+                hatalar.Add("Yurtdışı stajı seçimini yapın");
+
+            if (string.IsNullOrWhiteSpace(kurumAdi) ||
+                string.IsNullOrWhiteSpace(kurumAdresi))
+                hatalar.Add("İşletme adını ve adresini doldurun");
+
+            if (hatalar.Count > 0)
+            {
+                TempData["Hata"] = string.Join("; ", hatalar) + ".";
+                return RedirectToAction(nameof(Ek17Bilgileri), new { id });
+            }
+
+            basvuru.Ogrenci.SaglikYardimStatüsü = saglikNo!.Value.ToString();
+            basvuru.DevamEtmedigiGunSayisi = devamEtmedigiGunSayisi;
+            basvuru.YurtdisiStajMi = yurtdisiStajMi;
+            basvuru.KurumAdi = kurumAdi!.Trim();
+            basvuru.KurumAdresi = kurumAdresi!.Trim();
+
+            await _context.SaveChangesAsync();
+
+            TempData["Basari"] = "EK-17 bilgileri kaydedildi.";
+            return RedirectToAction(nameof(Ek17Bilgileri), new { id });
+        }
 
         // Test veri seti yükleme ekranını açar
         [HttpGet]
@@ -299,6 +530,45 @@ namespace Lab3_proje.Controllers
             {
                 TempData["Hata"] = "Başvuru bulunamadı.";
                 return RedirectToAction("Index");
+            }
+
+            if (yeniStatu == "Onaylandi" || yeniStatu == "Tamamlandi")
+            {
+                var incelemeSorunlari = new List<string>();
+
+                if (basvuru.IsverenImzasiVarMi != true)
+                {
+                    incelemeSorunlari.Add(
+                        "işveren veya yetkili imzası belgede bulunmalı");
+                }
+
+                if (basvuru.IsyeriKasesiVarMi != true)
+                {
+                    incelemeSorunlari.Add(
+                        "iş yeri kaşesi belgede bulunmalı");
+                }
+
+                if (basvuru.OgrenciImzasiVarMi != false)
+                {
+                    incelemeSorunlari.Add(
+                        "öğrenci onay ve imza alanı boş olmalı");
+                }
+
+                if (basvuru.DanismanImzasiVarMi != false)
+                {
+                    incelemeSorunlari.Add(
+                        "staj danışmanı onay ve imza alanı boş olmalı");
+                }
+
+                if (incelemeSorunlari.Count > 0)
+                {
+                    TempData["Hata"] =
+                        "Başvuru onaylanamadı. EK-16 incelemesinde şu koşullar " +
+                        "doğrulanmalı: " +
+                        string.Join("; ", incelemeSorunlari) + ".";
+
+                    return RedirectToAction(nameof(Index));
+                }
             }
 
             basvuru.Statu = yeniStatu;

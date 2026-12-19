@@ -31,6 +31,33 @@
         </div>
     </div>
 
+
+    @if (Model != null && Model.Any())
+    {
+        <div class="mb-3">
+            <strong>Resmî EK-17 Excel çıktıları:</strong>
+
+            @foreach (var grup in Model.GroupBy(x =>
+                new { x.OgretimYili, x.Yariyil }))
+            {
+                int sayfaSayisi = (grup.Count() + 16) / 17;
+
+                for (int sayfa = 1; sayfa <= sayfaSayisi; sayfa++)
+                {
+                    <a asp-controller="Admin"
+                       asp-action="Ek17Excel"
+                       asp-route-ogretimYili="@grup.Key.OgretimYili"
+                       asp-route-yariyil="@grup.Key.Yariyil"
+                       asp-route-sayfa="@sayfa"
+                       class="btn btn-outline-success btn-sm m-1">
+                        EK-17 @grup.Key.OgretimYili @grup.Key.Yariyil
+                        @(sayfaSayisi > 1 ? $"- Sayfa {sayfa}" : "")
+                    </a>
+                }
+            }
+        </div>
+    }
+
     <!-- Başvuru Listesi Tablosu -->
     <div class="card border-0 shadow-sm rounded-3">
         <div class="card-body p-0">
@@ -108,11 +135,10 @@
                                         <div class="btn-group btn-group-sm">
 
                                             <a asp-controller="Admin"
-                                               asp-action="Ek17"
+                                               asp-action="Ek17Bilgileri"
                                                asp-route-id="@item.Id"
-                                               class="btn btn-outline-success btn-sm"
-                                               target="_blank">
-                                                Ek-17 Taslağı
+                                               class="btn btn-outline-primary">
+                                                EK-17 bilgileri
                                             </a>
 
                                             <!-- Dosyayı İndir -->
