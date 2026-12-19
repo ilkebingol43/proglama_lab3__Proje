@@ -465,7 +465,7 @@ namespace Lab3_proje.Controllers
                 if (string.IsNullOrWhiteSpace(ogrenci.TCKimlik) && !string.IsNullOrWhiteSpace(model.TcKimlikNo)) ogrenci.TCKimlik = model.TcKimlikNo.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.OgrenciNo) && !string.IsNullOrWhiteSpace(model.OgrenciNo)) ogrenci.OgrenciNo = model.OgrenciNo.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.TelefonNumarası) && !string.IsNullOrWhiteSpace(model.TelefonNo)) ogrenci.TelefonNumarası = model.TelefonNo.Trim();
-                if (string.IsNullOrWhiteSpace(ogrenci.IkametgahAdresi) && !string.IsNullOrWhiteSpace(model.IkametgahAdresi)) ogrenci.IkametgahAdresi = model.IkametgahAdresi.Trim();
+                ogrenci.IkametgahAdresi = model.IkametgahAdresi.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.Uyruk) && !string.IsNullOrWhiteSpace(model.Uyruk)) ogrenci.Uyruk = model.Uyruk.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.OkuduguBolum) && !string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OkuduguBolum = model.Bolum.Trim();
                 if (ogrenci.DogumTarihi == DateTime.MinValue && model.DogumTarihi.HasValue && model.DogumTarihi.Value > DateTime.MinValue) ogrenci.DogumTarihi = model.DogumTarihi.Value;
