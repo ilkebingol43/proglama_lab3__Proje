@@ -43,6 +43,7 @@ namespace Lab3_proje.Models.ViewModels
         public string TelefonNo { get; set; } = string.Empty;
 
         [Display(Name = "İkametgâh Adresi")]
+        [Required(ErrorMessage = "İkametgâh adresini giriniz.")]
         public string IkametgahAdresi { get; set; } = string.Empty;
 
         [Display(Name = "Önceki Staj Gün Sayısı")]

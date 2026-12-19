@@ -73,6 +73,17 @@
                         <span asp-validation-for="Eposta" class="text-danger small"></span>
                     </div>
 
+                    <div class="col-md-12">
+                        <label asp-for="IkametgahAdresi" class="form-label fw-semibold">
+                            İkametgâh Adresi
+                        </label>
+                        <textarea asp-for="IkametgahAdresi"
+                                  class="form-control form-control-lg rounded-3"
+                                  rows="3"
+                                  required></textarea>
+                        <span asp-validation-for="IkametgahAdresi" class="text-danger small"></span>
+                    </div>
+
                     <div class="col-md-6">
                         <label asp-for="TelefonNo" class="form-label fw-semibold">Telefon No</label>
                         <input asp-for="TelefonNo" class="form-control form-control-lg rounded-3" placeholder="Örn: 0555 123 45 67" />
