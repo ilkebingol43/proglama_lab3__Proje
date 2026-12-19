@@ -20,18 +20,20 @@ namespace Lab3_proje.Services
         // URL'nin geçerli bir Google Form linki olup olmadığını kontrol eder
         public static bool UrlGecerliMi(string? url)
         {
-            if (string.IsNullOrWhiteSpace(url))
+            if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps)
                 return false;
 
-            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+            if (uri.Host.Equals("forms.gle", StringComparison.OrdinalIgnoreCase))
+                return uri.AbsolutePath.Trim('/').Length > 0;
+
+            if (!uri.Host.Equals("docs.google.com", StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
-                return false;
-
-            string host = uri.Host.ToLowerInvariant();
-            return host == "forms.gle" ||
-                   (host == "docs.google.com" && uri.AbsolutePath.Contains("/forms", StringComparison.OrdinalIgnoreCase));
+            return Regex.IsMatch(
+                uri.AbsolutePath.TrimEnd('/'),
+                @"^/forms/(?:u/\d+/)?d/(?:e/)?[^/]+/viewform$",
+                RegexOptions.IgnoreCase);
         }
 
         // Başvuru "Tamamlandi" olduğunda bilgileri Google Form'a otomatik gönderir
@@ -75,10 +77,33 @@ namespace Lab3_proje.Services
 
                 if (postResponse.IsSuccessStatusCode)
                 {
-                    return (true, "Başvuru ve Ek-17 bilgileri Google Form'a otomatik olarak kaydedildi.");
+                    string yanitSayfasi = await postResponse.Content.ReadAsStringAsync();
+                    var sonAdres = postResponse.RequestMessage?.RequestUri;
+
+                    bool onaySayfasi =
+                        sonAdres?.Host.Equals("docs.google.com",
+                            StringComparison.OrdinalIgnoreCase) == true &&
+                        sonAdres.AbsolutePath.EndsWith("/formResponse",
+                            StringComparison.OrdinalIgnoreCase) &&
+                        (yanitSayfasi.Contains(
+                            "freebirdFormviewerViewResponseConfirmationMessage",
+                            StringComparison.OrdinalIgnoreCase) ||
+                         yanitSayfasi.Contains(
+                            "Your response has been recorded",
+                            StringComparison.OrdinalIgnoreCase) ||
+                         yanitSayfasi.Contains(
+                            "Yanıtınız kaydedildi",
+                            StringComparison.OrdinalIgnoreCase));
+
+                    if (onaySayfasi)
+                        return (true, "Google Form gönderim onayı alındı.");
+
+                    return (false,
+                        "Google Form yanıtı doğrulanamadı. Yeniden denemeden önce " +
+                        "Formun Yanıtlar sekmesinde kayıt oluşup oluşmadığını kontrol edin.");
                 }
 
-                return (false, $"Google Form gönderimi reddedildi (HTTP {(int)postResponse.StatusCode}). Formda giriş zorunluluğu kapalı olmalıdır.");
+                return (false, $"Google Form gönderimi reddedildi (HTTP {(int)postResponse.StatusCode}). Zorunlu form alanlarını ve yanıt doğrulamasını kontrol edin.");
             }
             catch (Exception ex)
             {
@@ -164,31 +189,50 @@ namespace Lab3_proje.Services
                     .Replace('ş', 's').Replace('ü', 'u');
                 string deger = "";
 
-                if (soru.Contains("numara") || soru.Contains("ogrenci no"))
-                    deger = ogrNo;
-                else if ((soru.Contains("ad") && soru.Contains("soyad")) || soru.Contains("ogrenci ad"))
-                    deger = adSoyad;
+                if (soru.Contains("tc") || soru.Contains("t.c") || soru.Contains("kimlik"))
+                    deger = tc;
                 else if (soru.Contains("e-posta") || soru.Contains("eposta") || soru.Contains("mail"))
                     deger = eposta;
-                else if (soru.Contains("telefon") || soru.Contains("iletisim") || soru.Contains("tel"))
+                else if (soru.Contains("telefon") || soru.Contains("tel no") || soru.Contains("iletisim"))
                     deger = telefon;
-                else if (soru.Contains("tc") || soru.Contains("kimlik"))
-                    deger = tc;
-                else if (soru.Contains("bolum"))
-                    deger = bolum;
+                else if ((soru.Contains("ogrenci") && soru.Contains("numara")) ||
+         soru.Contains("ogrenci no") ||
+         soru.Contains("okul no"))
+                    deger = ogrNo;
+                else if (soru.Contains("kurum adres") ||
+                         soru.Contains("firma adres") ||
+                         soru.Contains("isyeri adres") ||
+                         soru.Contains("is yeri adres"))
+                    deger = basvuru.KurumAdresi ?? "";
                 else if (soru.Contains("adres"))
                     deger = adres;
-                else if (soru.Contains("kurum") || soru.Contains("firma") || soru.Contains("sirket") || soru.Contains("isyeri"))
+                else if (soru.Contains("dogum tarihi"))
+                    deger = ogr != null && ogr.DogumTarihi != DateTime.MinValue
+                        ? ogr.DogumTarihi.ToString("dd.MM.yyyy")
+                        : "";
+                else if ((soru.Contains("ad") && soru.Contains("soyad")) ||
+                         soru.Contains("ogrenci ad"))
+                    deger = adSoyad;
+                else if (soru.Contains("bolum"))
+                    deger = bolum;
+                else if (soru.Contains("kurum") ||
+                         soru.Contains("firma") ||
+                         soru.Contains("sirket") ||
+                         soru.Contains("isyeri"))
                     deger = basvuru.KurumAdi;
-                else if (soru.Contains("baslangic"))
+                else if (soru.Contains("baslangic") || soru.Contains("baslama tarihi"))
                     deger = basvuru.StajBaslangicTarihi.ToString("dd.MM.yyyy");
                 else if (soru.Contains("bitis"))
                     deger = basvuru.StajBitisTarihi.ToString("dd.MM.yyyy");
-                else if (soru.Contains("gun sayisi") || soru.Contains("sure") || soru.Contains("is gunu"))
+                else if (soru.Contains("gun sayisi") ||
+                         soru.Contains("sure") ||
+                         soru.Contains("is gunu"))
                     deger = basvuru.HesaplanmısStajGunSayısı.ToString();
                 else if (soru.Contains("haftalik") || soru.Contains("staj gunleri"))
                     deger = basvuru.SecilenHaftalikGunler;
-                else if (soru.Contains("ogretim") || soru.Contains("donem") || soru.Contains("yariyil"))
+                else if (soru.Contains("ogretim") ||
+                         soru.Contains("donem") ||
+                         soru.Contains("yariyil"))
                     deger = $"{basvuru.OgretimYili} {basvuru.Yariyil}".Trim();
                 else if (soru.Contains("muhendis"))
                     deger = basvuru.MuhendisSayisi.ToString();

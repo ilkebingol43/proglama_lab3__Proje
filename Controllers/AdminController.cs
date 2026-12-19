@@ -571,32 +571,52 @@ namespace Lab3_proje.Controllers
                 }
             }
 
-            basvuru.Statu = yeniStatu;
-
             // Belge "Tamamlandi" statüsüne geçtiğinde Google Form'a otomatik kaydet (PDF 4.6)
-            if (yeniStatu == "Tamamlandi" && !basvuru.GoogleFormGonderildiMi && !string.IsNullOrWhiteSpace(basvuru.GoogleFormUrl))
+            if (yeniStatu == "Tamamlandi")
             {
-                var sonuc = await _googleFormServisi.FormaGonderAsync(basvuru);
-                basvuru.GoogleFormGonderildiMi = sonuc.Basarili;
-                basvuru.GoogleFormGonderimTarihi = sonuc.Basarili ? DateTime.Now : null;
-                basvuru.GoogleFormHataMesaji = sonuc.Basarili ? null : sonuc.Mesaj;
-
-                if (sonuc.Basarili)
+                if (basvuru.Statu != "Onaylandi")
                 {
-                    TempData["Basari"] = $"Başvuru 'Tamamlandı' yapıldı ve bilgiler Google Form'a otomatik gönderildi!";
+                    TempData["Hata"] =
+                        "Başvuru önce Onaylandı durumuna geçirilmelidir.";
+                    return RedirectToAction(nameof(Index));
                 }
-                else
+
+                if (string.IsNullOrWhiteSpace(basvuru.GoogleFormUrl))
                 {
-                    TempData["Hata"] = $"Başvuru 'Tamamlandı' yapıldı ancak Google Form gönderilemedi: {sonuc.Mesaj}";
+                    TempData["Hata"] =
+                        "Google Form bağlantısı olmadığı için başvuru tamamlanamadı.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (!basvuru.GoogleFormGonderildiMi)
+                {
+                    var sonuc = await _googleFormServisi.FormaGonderAsync(basvuru);
+
+                    if (!sonuc.Basarili)
+                    {
+                        basvuru.GoogleFormHataMesaji = sonuc.Mesaj;
+                        await _context.SaveChangesAsync();
+
+                        TempData["Hata"] =
+                            "Başvuru Onaylandı durumunda kaldı. " + sonuc.Mesaj;
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    basvuru.GoogleFormGonderildiMi = true;
+                    basvuru.GoogleFormGonderimTarihi = DateTime.Now;
+                    basvuru.GoogleFormHataMesaji = null;
                 }
             }
-            else
-            {
-                TempData["Basari"] = $"Başvuru durumu '{yeniStatu}' olarak güncellendi.";
-            }
 
+            basvuru.Statu = yeniStatu;
             await _context.SaveChangesAsync();
-            return RedirectToAction("Index");
+
+            TempData["Basari"] =
+                yeniStatu == "Tamamlandi"
+                    ? "Google Form onayı alındı; başvuru Tamamlandı."
+                    : $"Başvuru durumu '{yeniStatu}' olarak güncellendi.";
+
+            return RedirectToAction(nameof(Index));
         }
 
         // Admin in bir başvuruyu ve sunucudaki dosyasını silmesini sağlar

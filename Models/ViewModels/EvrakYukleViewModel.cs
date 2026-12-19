@@ -94,6 +94,7 @@ namespace Lab3_proje.Models.ViewModels
         public List<string> SecilenGunler { get; set; } = new List<string>();
 
         [Display(Name = "Staj Evrağı Teslim Google Form URL'si")]
+        [Required(ErrorMessage = "Staj evrağı teslim Google Form bağlantısını giriniz.")]
         public string? GoogleFormUrl { get; set; }
     }
 }

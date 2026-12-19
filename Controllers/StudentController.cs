@@ -184,6 +184,14 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
+            if (!GoogleFormServisi.UrlGecerliMi(model.GoogleFormUrl))
+            {
+                ModelState.AddModelError(
+                    nameof(model.GoogleFormUrl),
+                    "Geçerli bir Google Form yanıt bağlantısı giriniz.");
+                return View(model);
+            }
+
             if (model.BelgeDosyasi == null || model.BelgeDosyasi.Length == 0)
             {
                 ModelState.AddModelError("", "Lütfen bir dosya seçin.");
@@ -199,11 +207,6 @@ namespace Lab3_proje.Controllers
 
                 ModelState.AddModelError("", "Sadece Word, PDF, JPEG ve PNG dosyaları yükleyebilirsiniz.");
                 // Google Form URL geçerlilik kontrolü 
-                if (!string.IsNullOrWhiteSpace(model.GoogleFormUrl) && !GoogleFormServisi.UrlGecerliMi(model.GoogleFormUrl))
-                {
-                    ModelState.AddModelError("GoogleFormUrl", "Geçersiz Google Form URL'si! Lütfen geçerli bir forms.gle veya docs.google.com/forms bağlantısı giriniz.");
-                    return View(model);
-                }
                 return View(model);
 
 

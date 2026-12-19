@@ -274,16 +274,25 @@
         muhendisInput.addEventListener('input', muhendisKontrol);
         muhendisKontrol();
 
-        document.getElementById('evrakForm').addEventListener('submit', function(e) {
-            const formUrl = document.getElementById('googleFormUrlInput').value.trim();
-            if (formUrl !== "") {
-                const urlGecerli = formUrl.startsWith("http://") || formUrl.startsWith("https://");
-                const googleFormMu = formUrl.includes("forms.gle") || formUrl.includes("docs.google.com/forms");
+        document.getElementById('evrakForm').addEventListener('submit', function (e) {
+            const deger = document.getElementById('googleFormUrlInput').value.trim();
+            let gecerli = false;
 
-                if (!urlGecerli || !googleFormMu) {
-                    e.preventDefault();
-                    alert("⚠️ Geçersiz Google Form URL'si girdiniz! Lütfen geçerli bir Google Form linki giriniz (Örn: https://forms.gle/...).");
-                }
+            try {
+                const adres = new URL(deger);
+                const yol = adres.pathname.replace(/\/$/, '');
+
+                gecerli = adres.protocol === 'https:' &&
+                    ((adres.hostname === 'forms.gle' && yol.length > 1) ||
+                        (adres.hostname === 'docs.google.com' &&
+                            /^\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[^/]+\/viewform$/i.test(yol)));
+            } catch {
+                gecerli = false;
+            }
+
+            if (!gecerli) {
+                e.preventDefault();
+                alert('Geçerli bir Google Form yanıt bağlantısı giriniz.');
             }
         });
     </script>
