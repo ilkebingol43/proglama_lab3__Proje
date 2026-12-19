@@ -133,26 +133,9 @@ namespace Lab3_proje.Controllers
 
 
         [HttpGet]
-        public async Task<IActionResult> Ek17(int id)
+        public IActionResult Ek17()
         {
-            var basvuru = await _context.StajBasvurulari
-                .Include(b => b.Ogrenci)
-                .FirstOrDefaultAsync(b => b.Id == id);
-
-            if (basvuru == null)
-            {
-                return NotFound();
-            }
-
-            if (basvuru.Statu != "Tamamlandi")
-            {
-                TempData["Hata"] =
-                    "Belge yalnızca tamamlanan başvurular için oluşturulabilir.";
-
-                return RedirectToAction(nameof(Tamamlananlar));
-            }
-
-            return View(basvuru);
+            return RedirectToAction(nameof(Tamamlananlar));
         }
 
         [HttpGet]
