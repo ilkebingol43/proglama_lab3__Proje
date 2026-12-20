@@ -419,6 +419,7 @@ namespace Lab3_proje.Controllers
         [HttpGet]
         public IActionResult AccessDenied()
         {
+            Response.StatusCode = StatusCodes.Status403Forbidden;
             return View();
         }
 

@@ -1,0 +1,30 @@
+@{
+    ViewData["Title"] = "403 - Yetkisiz Erişim";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm rounded-4 text-center p-4">
+                <div class="card-body">
+                    <div class="display-4 fw-bold text-danger mb-2">403</div>
+                    <h3 class="fw-bold text-dark mb-3">Yetkisiz Erişim</h3>
+                    <p class="text-secondary mb-4">
+                        Bu sayfaya erişim yetkiniz bulunmamaktadır. Lütfen yetkili bir hesapla giriş yapınız.
+                    </p>
+                    <div class="d-flex justify-content-center gap-2 flex-wrap">
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-primary px-4 rounded-3">
+                            Panelime Dön
+                        </a>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger px-4 rounded-3">
+                                Çıkış Yap ve Giriş Ekranına Git
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

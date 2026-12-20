@@ -262,11 +262,11 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
-            // Öğretim yılı format kontrolü
+            // Öğretim yılı formatı ve staj tarihleri uyum kontrolü (PDF 6.3)
             KuralKontrolcu ogretimYiliKontrolcu = new OgretimYiliKontrolcu();
-            if (!ogretimYiliKontrolcu.KontrolEt(model.OgretimYili, out string hataYil))
+            if (!ogretimYiliKontrolcu.KontrolEt((model.OgretimYili, model.StajBaslangicTarihi, model.StajBitisTarihi), out string hataYil))
             {
-                ModelState.AddModelError("", hataYil);
+                ModelState.AddModelError(nameof(model.OgretimYili), hataYil);
                 return View(model);
             }
 
