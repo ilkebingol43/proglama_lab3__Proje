@@ -41,9 +41,11 @@ namespace Lab3_proje.Services.Validation
             { new DateTime(2026, 5, 30), "Kurban Bayramı 4. Gün" },
 
             // 2027
+            { new DateTime(2027, 3, 8), "Ramazan Bayramı Arifesi" },
             { new DateTime(2027, 3, 9), "Ramazan Bayramı 1. Gün" },
             { new DateTime(2027, 3, 10), "Ramazan Bayramı 2. Gün" },
             { new DateTime(2027, 3, 11), "Ramazan Bayramı 3. Gün" },
+            { new DateTime(2027, 5, 15), "Kurban Bayramı Arifesi" },
             { new DateTime(2027, 5, 16), "Kurban Bayramı 1. Gün" },
             { new DateTime(2027, 5, 17), "Kurban Bayramı 2. Gün" },
             { new DateTime(2027, 5, 18), "Kurban Bayramı 3. Gün" }

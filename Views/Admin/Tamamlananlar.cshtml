@@ -143,6 +143,14 @@
                                         <div class="btn-group btn-group-sm">
 
                                             <a asp-controller="Admin"
+                                               asp-action="BasvuruRaporu"
+                                               asp-route-id="@item.Id"
+                                               class="btn btn-outline-info"
+                                               title="Başvuru raporunu görüntüle">
+                                                Rapor
+                                            </a>
+
+                                            <a asp-controller="Admin"
                                                asp-action="Ek17Bilgileri"
                                                asp-route-id="@item.Id"
                                                class="btn btn-outline-primary">
