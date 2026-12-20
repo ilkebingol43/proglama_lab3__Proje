@@ -177,7 +177,6 @@ namespace Lab3_proje.Controllers
     .Where(b =>
         !int.TryParse(b.Ogrenci?.SaglikYardimStatüsü, out int saglikNo) ||
         saglikNo < 1 || saglikNo > 6 ||
-        !b.DevamEtmedigiGunSayisi.HasValue ||
         !b.YurtdisiStajMi.HasValue ||
         string.IsNullOrWhiteSpace(b.KurumAdi) ||
         string.IsNullOrWhiteSpace(b.KurumAdresi))
@@ -278,11 +277,8 @@ namespace Lab3_proje.Controllers
                 sayfa1.Cell(satir, 10).Value =
                     basvuru.HesaplanmısStajGunSayısı;
 
-                if (basvuru.DevamEtmedigiGunSayisi.HasValue)
-                {
-                    sayfa1.Cell(satir, 11).Value =
-                        basvuru.DevamEtmedigiGunSayisi.Value;
-                }
+                sayfa1.Cell(satir, 11).Value =
+                    basvuru.DevamEtmedigiGunSayisi ?? 0;
 
                 if (basvuru.YurtdisiStajMi.HasValue)
                 {
@@ -389,21 +385,27 @@ namespace Lab3_proje.Controllers
 
             try
             {
+                int eklenenSayisi = 0;
+                int mevcutAtlananSayisi = 0;
+                int gecersizAtlananSayisi = 0;
+                var eklenenEmailler = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var eklenenOgrNolar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                 using (var reader = new StreamReader(model.VeriDosyasi.OpenReadStream()))
                 {
                     // Başlık satırını atla
-                    var baslik = await reader.ReadLineAsync();
+                    await reader.ReadLineAsync();
 
-                    while (!reader.EndOfStream)
+                    string? satir;
+                    while ((satir = await reader.ReadLineAsync()) != null)
                     {
-                        var satir = await reader.ReadLineAsync();
                         if (string.IsNullOrWhiteSpace(satir)) continue;
 
-                        // Hem virgül hem noktalı virgül desteği
-                        var sutunlar = satir.Split(';');
+                        // Tırnak içi virgülleri koruyarak noktalı virgül veya virgülle ayır
+                        var sutunlar = CsvSatirBol(satir, ';');
                         if (sutunlar.Length < 7)
                         {
-                            sutunlar = satir.Split(',');
+                            sutunlar = CsvSatirBol(satir, ',');
                         }
 
                         // 12 Sütunlu Tam Şartname Formatı
@@ -419,20 +421,25 @@ namespace Lab3_proje.Controllers
                             var teslimYili = sutunlar[7].Trim();
                             int.TryParse(sutunlar[8].Trim(), out var oncekiStajGunu);
                             var email = sutunlar[9].Trim();
-                            var tel = sutunlar[10].Trim();
+                            var tel = TelefonKontrolcu.TryNormalize(sutunlar[10].Trim(), out var normTel12)
+                                ? normTel12
+                                : sutunlar[10].Trim();
                             var saglik = sutunlar[11].Trim();
 
                             // TC Kimlik ve Yabancı Uyruk Kontrolü
                             KuralKontrolcu kimlikKontrolcu = new TCKimlikKontrolcu();
                             if (!kimlikKontrolcu.KontrolEt($"{tc}|{uyruk}", out _))
                             {
+                                gecersizAtlananSayisi++;
                                 continue;
                             }
 
                             // Aynı e-posta veya öğrenci no yoksa ekle (büyük/küçük harf duyarsız)
                             string normEmail12 = email.ToLower();
                             string normOgrNo12 = ogrNo.ToLower();
-                            if (!_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail12 || u.UserName.ToLower() == normOgrNo12))
+                            if (!eklenenEmailler.Contains(normEmail12) &&
+                                !eklenenOgrNolar.Contains(normOgrNo12) &&
+                                !_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail12 || u.UserName.ToLower() == normOgrNo12))
                             {
                                 var yeniOgrenci = new Ogrenci
                                 {
@@ -454,6 +461,13 @@ namespace Lab3_proje.Controllers
                                 yeniOgrenci.SifreyiHashle("Ogrenci123!");
 
                                 _context.Ogrenciler.Add(yeniOgrenci);
+                                eklenenEmailler.Add(normEmail12);
+                                eklenenOgrNolar.Add(normOgrNo12);
+                                eklenenSayisi++;
+                            }
+                            else
+                            {
+                                mevcutAtlananSayisi++;
                             }
                         }
                         // 7 Sütunlu Basit Format (Geriye Dönük Uyumluluk)
@@ -464,12 +478,23 @@ namespace Lab3_proje.Controllers
                             var uyruk = sutunlar[2].Trim();
                             var ogrNo = sutunlar[3].Trim();
                             var bolum = sutunlar[4].Trim();
-                            var tel = sutunlar[5].Trim();
+                            var tel = TelefonKontrolcu.TryNormalize(sutunlar[5].Trim(), out var normTel7)
+                                ? normTel7
+                                : sutunlar[5].Trim();
                             var email = sutunlar[6].Trim();
+
+                            KuralKontrolcu kimlikKontrolcu = new TCKimlikKontrolcu();
+                            if (!kimlikKontrolcu.KontrolEt($"{tc}|{uyruk}", out _))
+                            {
+                                gecersizAtlananSayisi++;
+                                continue;
+                            }
 
                             string normEmail7 = email.ToLower();
                             string normOgrNo7 = ogrNo.ToLower();
-                            if (!_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail7 || u.UserName.ToLower() == normOgrNo7))
+                            if (!eklenenEmailler.Contains(normEmail7) &&
+                                !eklenenOgrNolar.Contains(normOgrNo7) &&
+                                !_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail7 || u.UserName.ToLower() == normOgrNo7))
                             {
                                 var yeniOgrenci = new Ogrenci
                                 {
@@ -486,13 +511,34 @@ namespace Lab3_proje.Controllers
                                 yeniOgrenci.SifreyiHashle("Ogrenci123!");
 
                                 _context.Ogrenciler.Add(yeniOgrenci);
+                                eklenenEmailler.Add(normEmail7);
+                                eklenenOgrNolar.Add(normOgrNo7);
+                                eklenenSayisi++;
                             }
+                            else
+                            {
+                                mevcutAtlananSayisi++;
+                            }
+                        }
+                        else
+                        {
+                            gecersizAtlananSayisi++;
                         }
                     }
                     await _context.SaveChangesAsync();
                 }
 
-                TempData["Basari"] = "Öğrenci veri seti başarıyla içe aktarıldı.";
+                if (eklenenSayisi > 0)
+                {
+                    TempData["Basari"] = $"Veri seti aktarıldı: {eklenenSayisi} yeni öğrenci eklendi" +
+                        (mevcutAtlananSayisi > 0 ? $", {mevcutAtlananSayisi} kayıt zaten mevcut olduğu için atlandı" : "") +
+                        (gecersizAtlananSayisi > 0 ? $", {gecersizAtlananSayisi} geçersiz satır atlandı" : "") + ".";
+                }
+                else
+                {
+                    TempData["Hata"] = $"Yeni öğrenci eklenmedi ({mevcutAtlananSayisi} zaten kayıtlı, {gecersizAtlananSayisi} geçersiz satır). CSV formatını kontrol edin.";
+                }
+
                 return RedirectToAction("Index");
             }
             catch (Exception ex)
@@ -500,6 +546,43 @@ namespace Lab3_proje.Controllers
                 ModelState.AddModelError("", "Dosya okunurken bir hata oluştu: " + ex.Message);
                 return View(model);
             }
+        }
+
+        // Tırnak ("...") içindeki ayırıcıları bölmeden CSV satırını sütunlara ayırır
+        private static string[] CsvSatirBol(string satir, char ayirici)
+        {
+            var sonuc = new List<string>();
+            var hucre = new System.Text.StringBuilder();
+            bool tirnakIcinde = false;
+
+            for (int i = 0; i < satir.Length; i++)
+            {
+                char c = satir[i];
+                if (c == '"')
+                {
+                    if (tirnakIcinde && i + 1 < satir.Length && satir[i + 1] == '"')
+                    {
+                        hucre.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        tirnakIcinde = !tirnakIcinde;
+                    }
+                }
+                else if (c == ayirici && !tirnakIcinde)
+                {
+                    sonuc.Add(hucre.ToString());
+                    hucre.Clear();
+                }
+                else
+                {
+                    hucre.Append(c);
+                }
+            }
+
+            sonuc.Add(hucre.ToString());
+            return sonuc.ToArray();
         }
         // Admin in başvuru durumunu değiştirmesini sağlar
         [HttpPost]

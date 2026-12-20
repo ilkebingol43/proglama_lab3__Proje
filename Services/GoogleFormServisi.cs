@@ -203,7 +203,7 @@ namespace Lab3_proje.Services
                 return basvuru.YurtdisiStajMi.HasValue
                     ? (basvuru.YurtdisiStajMi.Value ? "E" : "H") : null;
             if (Icerir("devam etmedigi") || Icerir("devamsizlik"))
-                return basvuru.DevamEtmedigiGunSayisi?.ToString();
+                return (basvuru.DevamEtmedigiGunSayisi ?? 0).ToString();
             if (Icerir("tc kimlik") || Icerir("t c kimlik") || Icerir("kimlik numara") ||
                 Regex.IsMatch(soru, @"\b(tc|t c|tckn|tckimlik)\b"))
             {

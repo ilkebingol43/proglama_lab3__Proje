@@ -750,6 +750,7 @@ namespace Lab3_proje.Controllers
                 KurumAdi = model.KurumAdi.Trim(),
                 KurumAdresi = model.KurumAdresi.Trim(),
                 YurtdisiStajMi = model.YurtdisiStajMi,
+                DevamEtmedigiGunSayisi = 0,
                 OgretimYili = model.OgretimYili.Trim(),
                 Yariyil = model.Yariyil.Trim(),
                 MuhendisSayisi = model.MuhendisSayisi,

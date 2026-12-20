@@ -208,9 +208,23 @@
                             }
                         </div>
                         <div class="card-body p-4">
+                            @{
+                                var raporNotu = Model.raporMesajı ?? string.Empty;
+                                bool ocrBasarisizVeyaMetinYok =
+                                    Model.OcrDurumu == "Basarisiz" ||
+                                    raporNotu.Contains("Belgeden metin çıkarılamadı", StringComparison.OrdinalIgnoreCase) ||
+                                    raporNotu.Contains("OCR teknik bir hata", StringComparison.OrdinalIgnoreCase);
+
+                                var notAlertSinifi = Model.Statu == "Hatali_Eksik"
+                                    ? "alert-danger"
+                                    : (Model.Statu == "Onaylandi" || Model.Statu == "Tamamlandi")
+                                        ? "alert-success"
+                                        : "alert-warning";
+                            }
+
                             @if (!string.IsNullOrWhiteSpace(Model.raporMesajı))
                             {
-                                <div class="alert @(Model.Statu == "Hatali_Eksik" ? "alert-danger" : "alert-success") rounded-3 mb-3">
+                                <div class="alert @notAlertSinifi rounded-3 mb-3">
                                     <strong>Sistem Doğrulama Notu:</strong> @Model.raporMesajı
                                 </div>
                             }
@@ -231,9 +245,13 @@
                                             <td>@(ogrenci?.Name ?? "-")</td>
                                             <td>Belge metin içeriğinde tarandı</td>
                                             <td class="text-center">
-                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Öğrenci adı"))
+                                                @if (ocrBasarisizVeyaMetinYok)
                                                 {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
+                                                }
+                                                else if (raporNotu.Contains("Öğrenci adı", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
                                                 }
                                                 else
                                                 {
@@ -246,9 +264,13 @@
                                             <td>@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</td>
                                             <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
                                             <td class="text-center">
-                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Öğrenci numarası"))
+                                                @if (ocrBasarisizVeyaMetinYok)
                                                 {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
+                                                }
+                                                else if (raporNotu.Contains("Öğrenci numarası", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
                                                 }
                                                 else
                                                 {
@@ -261,9 +283,14 @@
                                             <td>@(string.IsNullOrWhiteSpace(ogrenci?.TCKimlik) ? "-" : ogrenci.TCKimlik)</td>
                                             <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
                                             <td class="text-center">
-                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("T.C. Kimlik No"))
+                                                @if (ocrBasarisizVeyaMetinYok)
                                                 {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
+                                                }
+                                                else if (raporNotu.Contains("T.C. Kimlik No", StringComparison.OrdinalIgnoreCase) ||
+                                                         raporNotu.Contains("T.C. kimlik numarası", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
                                                 }
                                                 else
                                                 {
@@ -276,9 +303,13 @@
                                             <td>@Model.StajBaslangicTarihi.ToString("dd.MM.yyyy") - @Model.StajBitisTarihi.ToString("dd.MM.yyyy")</td>
                                             <td>Belgedeki staj tarihleriyle karşılaştırıldı</td>
                                             <td class="text-center">
-                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("tarihi"))
+                                                @if (ocrBasarisizVeyaMetinYok)
                                                 {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
+                                                }
+                                                else if (raporNotu.Contains("tarihi", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
                                                 }
                                                 else
                                                 {
@@ -291,9 +322,13 @@
                                             <td>@Model.HesaplanmısStajGunSayısı İş Günü</td>
                                             <td>Resmi tatiller düşüldü ve belgeyle karşılaştırıldı</td>
                                             <td class="text-center">
-                                                @if (Model.raporMesajı != null && Model.raporMesajı.Contains("Hesaplanan staj gün sayısı"))
+                                                @if (ocrBasarisizVeyaMetinYok)
                                                 {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor</span>
+                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
+                                                }
+                                                else if (raporNotu.Contains("staj gün sayısı", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
                                                 }
                                                 else
                                                 {
