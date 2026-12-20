@@ -90,7 +90,13 @@
 
                     <div class="col-md-6">
                         <label asp-for="TelefonNo" class="form-label fw-semibold">Telefon No</label>
-                        <input asp-for="TelefonNo" class="form-control form-control-lg rounded-3" placeholder="Örn: 0555 123 45 67" />
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">+90</span>
+                            <input asp-for="TelefonNo" type="tel" autocomplete="tel-national"
+                                   value="@Lab3_proje.Services.Validation.TelefonKontrolcu.GovdeyiGoster(Model.TelefonNo)"
+                                   class="form-control" placeholder="555 123 45 67" />
+                        </div>
+                        <small class="text-muted">Numarayı başında 0 olmadan girin. +90 otomatik eklenir.</small>
                         <span asp-validation-for="TelefonNo" class="text-danger small"></span>
                     </div>
 
@@ -269,6 +275,17 @@
     }
 
     <script>
+        const telefonInput = document.getElementById('TelefonNo');
+        function telefonGovdesiniDuzenle() {
+            let rakamlar = telefonInput.value.replace(/\D/g, '');
+            if (rakamlar.length === 14 && rakamlar.startsWith('0090')) rakamlar = rakamlar.slice(4);
+            else if (rakamlar.length === 12 && rakamlar.startsWith('90')) rakamlar = rakamlar.slice(2);
+            else if (rakamlar.startsWith('0')) rakamlar = rakamlar.slice(1);
+            telefonInput.value = rakamlar;
+        }
+        telefonInput.addEventListener('input', telefonGovdesiniDuzenle);
+        telefonGovdesiniDuzenle();
+
         const muhendisInput = document.getElementById('muhendisSayisiInput');
         const mezuniyetKutusu = document.getElementById('mezuniyetKutusu');
         const mezuniyetInput = document.getElementById('mezuniyetInput');

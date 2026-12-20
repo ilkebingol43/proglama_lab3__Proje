@@ -179,6 +179,15 @@ namespace Lab3_proje.Controllers
                 return RedirectToAction("Index");
             }
 
+            if (!string.IsNullOrWhiteSpace(model.TelefonNo))
+            {
+                if (TelefonKontrolcu.TryNormalize(model.TelefonNo, out var telefon))
+                    model.TelefonNo = telefon;
+                else
+                    ModelState.AddModelError(nameof(model.TelefonNo),
+                        "Geçerli bir cep telefonu giriniz. Örn: 555 123 45 67.");
+            }
+
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -473,6 +482,8 @@ namespace Lab3_proje.Controllers
                 if (string.IsNullOrWhiteSpace(ogrenci.TCKimlik) && !string.IsNullOrWhiteSpace(model.TcKimlikNo)) ogrenci.TCKimlik = model.TcKimlikNo.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.OgrenciNo) && !string.IsNullOrWhiteSpace(model.OgrenciNo)) ogrenci.OgrenciNo = model.OgrenciNo.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.TelefonNumarası) && !string.IsNullOrWhiteSpace(model.TelefonNo)) ogrenci.TelefonNumarası = model.TelefonNo.Trim();
+                else if (TelefonKontrolcu.TryNormalize(ogrenci.TelefonNumarası, out var kayitliTelefon))
+                    ogrenci.TelefonNumarası = kayitliTelefon;
                 ogrenci.IkametgahAdresi = model.IkametgahAdresi.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.Uyruk) && !string.IsNullOrWhiteSpace(model.Uyruk)) ogrenci.Uyruk = model.Uyruk.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.OkuduguBolum) && !string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OkuduguBolum = model.Bolum.Trim();

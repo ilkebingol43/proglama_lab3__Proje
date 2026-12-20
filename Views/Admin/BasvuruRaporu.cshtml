@@ -28,6 +28,31 @@
         return aranan.Length > 0 && aramaMetni.Contains(aranan);
     }
 
+    bool FirmaAdiEslesirMi(string? okunan, string? kayitli)
+    {
+        string[] Kelimeler(string? metin) =>
+            System.Text.RegularExpressions.Regex.Matches(
+                MetniHazirla(metin), @"[\p{L}\p{N}]+")
+            .Select(eslesme => eslesme.Value)
+            .OrderBy(kelime => kelime, StringComparer.Ordinal)
+            .ToArray();
+
+        var okunanKelimeler = Kelimeler(okunan);
+        var kayitliKelimeler = Kelimeler(kayitli);
+        return kayitliKelimeler.Length > 0 &&
+            okunanKelimeler.SequenceEqual(kayitliKelimeler);
+    }
+
+    bool FirmaAdiOcrBenzerMi(string? okunan, string? kayitli)
+    {
+        // OCR, yan yana "rn" harflerini bazen "m" olarak okur.
+        // Bu durumda yöneticiye benzerlik uyarısı gösterilir.
+        return !FirmaAdiEslesirMi(okunan, kayitli) &&
+            FirmaAdiEslesirMi(
+                MetniHazirla(okunan).Replace("RN", "M"),
+                MetniHazirla(kayitli).Replace("RN", "M"));
+    }
+
     bool NumaraMetindeVarMi(string? deger)
     {
         var aranan = (deger ?? "").Trim();
@@ -55,6 +80,30 @@
 
     var hesaplananStajGunu =
         Model.HesaplanmısStajGunSayısı.ToString();
+
+    var firmaAdiSatiri = new Lab3_proje.Services.Ocr.OcrSatirKontrolu.Sonuc(false, "");
+    foreach (var etiket in new[] { "İŞLETME", "KURUM", "FİRMA", "İŞYERİ" })
+    {
+        var aday = Lab3_proje.Services.Ocr.OcrSatirKontrolu
+            .EtiketinSagindakiMetin(Model.OcrSonucJson, false, 40, 85, etiket, "ADI");
+        if (aday.EtiketBulundu && !string.IsNullOrWhiteSpace(aday.OkunanMetin))
+        {
+            firmaAdiSatiri = aday;
+            break;
+        }
+    }
+    if (!firmaAdiSatiri.EtiketBulundu)
+    {
+        firmaAdiSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu
+            .EtiketinSagindakiMetin(Model.OcrSonucJson, false, 45, 65, "ADI");
+    }
+
+    bool firmaAdiEslesiyor =
+        firmaAdiSatiri.EtiketBulundu &&
+        FirmaAdiEslesirMi(firmaAdiSatiri.OkunanMetin, Model.KurumAdi);
+    bool firmaAdiOcrBenzer =
+        firmaAdiSatiri.EtiketBulundu &&
+        FirmaAdiOcrBenzerMi(firmaAdiSatiri.OkunanMetin, Model.KurumAdi);
 
     var alanlar = new (string Alan, string Beklenen, bool Goruldu)[]
     {
@@ -84,15 +133,18 @@
 
         ("Telefon",
             ogrenci?.TelefonNumarası ?? "",
-            MetindeVarMi(ogrenci?.TelefonNumarası)),
+            Lab3_proje.Services.Ocr.OcrMetinEsleme.TelefonMetindeVarMi(
+                ocrMetni, ogrenci?.TelefonNumarası)),
 
         ("İkametgâh adresi",
             ogrenci?.IkametgahAdresi ?? "",
-            MetindeVarMi(ogrenci?.IkametgahAdresi)),
+            Lab3_proje.Services.Ocr.OcrMetinEsleme.AdresMetindeVarMi(
+                ocrMetni, ogrenci?.IkametgahAdresi)),
 
         ("Öğretim yılı",
             Model.OgretimYili,
-            MetindeVarMi(Model.OgretimYili)),
+            Lab3_proje.Services.Ocr.OcrMetinEsleme.OgretimYiliMetindeVarMi(
+                ocrMetni, Model.OgretimYili)),
 
         ("Önceki staj gün sayısı",
             oncekiStajGunu,
@@ -101,7 +153,7 @@
 
         ("Kurum / firma adı",
             Model.KurumAdi,
-            MetindeVarMi(Model.KurumAdi)),
+            firmaAdiEslesiyor || MetindeVarMi(Model.KurumAdi)),
 
         ("Staj başlangıç tarihi",
             Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"),
@@ -180,25 +232,12 @@
                 Model.OcrSonucJson,
                 "MÜHENDİS", "SAYISI");
 
-    var firmaAdiSatiri =
-        Lab3_proje.Services.Ocr.OcrSatirKontrolu
-            .EtiketinSagindakiMetin(
-                Model.OcrSonucJson,
-                false,
-                45,
-                65,
-                "ADI");
+    string IlkSayi(string? metin) =>
+        System.Text.RegularExpressions.Regex.Match(
+            metin ?? "", @"^\s*\d+").Value.Trim();
 
-    bool firmaAdiEslesiyor =
-        firmaAdiSatiri.EtiketBulundu &&
-        !string.IsNullOrWhiteSpace(firmaAdiSatiri.OkunanMetin) &&
-        !string.IsNullOrWhiteSpace(Model.KurumAdi) &&
-        MetniHazirla(firmaAdiSatiri.OkunanMetin) ==
-        MetniHazirla(Model.KurumAdi);
-
-    var okunanStajGunu = Rakamlar(stajGunuSatiri.OkunanMetin);
-    var okunanMuhendisSayisi =
-        Rakamlar(muhendisSayisiSatiri.OkunanMetin);
+    var okunanStajGunu = IlkSayi(stajGunuSatiri.OkunanMetin);
+    var okunanMuhendisSayisi = IlkSayi(muhendisSayisiSatiri.OkunanMetin);
 
     bool stajGunuEslesiyor =
         stajGunuSatiri.EtiketBulundu &&
@@ -470,6 +509,12 @@
                                                     Metinde görüldü
                                                 </span>
                                             }
+                                            else if (alan.Alan == "Kurum / firma adı" && firmaAdiOcrBenzer)
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    OCR yazımı benzer
+                                                </span>
+                                            }
                                             else
                                             {
                                                 <span class="badge bg-warning text-dark">
@@ -610,9 +655,9 @@
                                     <td>Staj gün sayısı</td>
                                     <td>
                                         @(string.IsNullOrWhiteSpace(
-                                            stajGunuSatiri.OkunanMetin)
+                                            okunanStajGunu)
                                             ? "-"
-                                            : stajGunuSatiri.OkunanMetin)
+                                            : okunanStajGunu)
                                     </td>
                                     <td>@Model.HesaplanmısStajGunSayısı</td>
                                     <td>
@@ -642,9 +687,9 @@
                                     <td>Mühendis sayısı</td>
                                     <td>
                                         @(string.IsNullOrWhiteSpace(
-                                            muhendisSayisiSatiri.OkunanMetin)
+                                            okunanMuhendisSayisi)
                                             ? "-"
-                                            : muhendisSayisiSatiri.OkunanMetin)
+                                            : okunanMuhendisSayisi)
                                     </td>
                                     <td>@Model.MuhendisSayisi</td>
                                     <td>
@@ -708,6 +753,12 @@
                                     {
                                         <span class="badge bg-success">
                                             Kayıtla eşleşiyor
+                                        </span>
+                                    }
+                                    else if (firmaAdiOcrBenzer)
+                                    {
+                                        <span class="badge bg-warning text-dark">
+                                            OCR yazımı benzer, doğrulayın
                                         </span>
                                     }
                                     else
