@@ -250,6 +250,14 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
+            // İkametgâh Adresi Format ve Sıra Kontrolü (PDF 6.1)
+            KuralKontrolcu adresKontrolcu = new AdresKontrolcu();
+            if (!adresKontrolcu.KontrolEt(model.IkametgahAdresi, out string hataAdres))
+            {
+                ModelState.AddModelError("IkametgahAdresi", hataAdres);
+                return View(model);
+            }
+
             // Seçilen günlere göre resmi tatiller hariç staj iş günü sayısını hesaplama
             int hesaplananGun = 0;
             int dusulenTatilSayisi = 0;
