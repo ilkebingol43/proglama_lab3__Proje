@@ -93,7 +93,7 @@ namespace Lab3_proje.Controllers
 
             // Kullanıcı Aynı e posta ile kayıt olmaması için bir kontrol (büyük/küçük harf duyarsız)
             string normEmail = model.Email.Trim().ToLower();
-            string normUserName = model.UserName.Trim().ToLower();
+            string normUserName = ogrenciNo.ToLower();
 
             if (_context.Ogrenciler.Any(u => u.Email.ToLower() == normEmail))
             {
@@ -351,64 +351,13 @@ namespace Lab3_proje.Controllers
             return RedirectToAction("Index", "Admin");
         }
 
-        //Kayıtİşlemleri
-        // Kayıt Ol Ekranı
+        // Kayıt Ol Seçim Ekranı
         [HttpGet]
         public IActionResult Register()
         {
             return View();
         }
 
-        [HttpPost]
-        public IActionResult Register(Ogrenci model)
-        {
-            string normUser = (model.UserName ?? string.Empty).Trim().ToLower();
-            string normMail = (model.Email ?? string.Empty).Trim().ToLower();
-
-            if (_context.Ogrenciler.Any(u => u.UserName.ToLower() == normUser))
-            {
-                ViewBag.Hata = $"'{model.UserName}' kullanıcı adı zaten alınmış!";
-                return View(model);
-            }
-
-            if (_context.Ogrenciler.Any(u => u.Email.ToLower() == normMail))
-            {
-                ViewBag.Hata = "Bu e-posta adresiyle kayıtlı bir hesap var!";
-                return View(model);
-            }
-
-            if (!_kurallar.IsimKontrol(model))
-            {
-                ViewBag.Hata = "İsim sadece harflerden oluşmalı ve 2-50 karakter arasında olmalıdır!";
-                return View(model);
-            }
-
-            if (!_kurallar.PasswordKontrol(model))
-            {
-                ViewBag.Hata = "Şifre 8-12 karakter olmalı, en az 1 büyük harf ve 1 özel karakter içermelidir!";
-                return View(model);
-            }
-
-            if (!_kurallar.EpostaKontrol(model))
-            {
-                ViewBag.Hata = "Geçerli bir e-posta formatı giriniz!";
-                return View(model);
-            }
-
-            model.SifreyiHashle(model.Password);
-            model.Role = "ROLE_STUDENT";
-            if (string.IsNullOrWhiteSpace(model.OgrenciNo))
-            {
-                model.OgrenciNo = model.UserName;
-            }
-
-            _context.Ogrenciler.Add(model);
-            _context.SaveChanges();
-
-            return RedirectToAction("OgrenciLogin");
-        }
-
-      
         [HttpPost]
         public async Task<IActionResult> Logout()
         {

@@ -57,13 +57,13 @@
 
                     <div class="col-md-6">
                         <label asp-for="DogumTarihi" class="form-label fw-semibold">Doğum Tarihi</label>
-                        <input asp-for="DogumTarihi" type="date" class="form-control form-control-lg rounded-3" />
+                        <input asp-for="DogumTarihi" type="date" class="form-control form-control-lg rounded-3" required />
                         <span asp-validation-for="DogumTarihi" class="text-danger small"></span>
                     </div>
 
                     <div class="col-md-6">
                         <label asp-for="Bolum" class="form-label fw-semibold">Okuduğu Bölüm</label>
-                        <input asp-for="Bolum" class="form-control form-control-lg rounded-3" placeholder="Örn: Bilgisayar Mühendisliği" />
+                        <input asp-for="Bolum" class="form-control form-control-lg rounded-3" placeholder="Örn: Bilgisayar Mühendisliği" required />
                         <span asp-validation-for="Bolum" class="text-danger small"></span>
                     </div>
 

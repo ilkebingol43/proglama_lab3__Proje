@@ -28,10 +28,12 @@ namespace Lab3_proje.Models.ViewModels
         [Display(Name = "Uyruk")]
         public string Uyruk { get; set; } = "T.C.";
 
+        [Required(ErrorMessage = "Doğum tarihi zorunludur.")]
         [DataType(DataType.Date)]
         [Display(Name = "Doğum Tarihi")]
         public DateTime? DogumTarihi { get; set; }
 
+        [Required(ErrorMessage = "Okuduğu bölüm zorunludur.")]
         [Display(Name = "Okuduğu Bölüm")]
         public string Bolum { get; set; } = string.Empty;
 

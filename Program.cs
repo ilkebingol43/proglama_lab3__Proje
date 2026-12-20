@@ -61,10 +61,11 @@ app.MapControllerRoute(
 
 
 
-// Proje başlarken veritabanında Admin yoksa oluştur
+// Proje başlarken veritabanı tablolarını oluştur ve Admin yoksa ekle
 using (var scope = app.Services.CreateScope()) //
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    context.Database.Migrate();
     DbSeeder.SeedAdmin(context);
 }
  app.Run();
