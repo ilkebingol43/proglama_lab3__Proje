@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -10,6 +11,7 @@ namespace Lab3_proje.Services
 {
     public class GoogleFormServisi
     {
+        private record FormSorusu(string Baslik, bool Zorunlu);
         private readonly HttpClient _httpClient;
 
         public GoogleFormServisi(HttpClient httpClient)
@@ -65,6 +67,13 @@ namespace Lab3_proje.Services
 
                 // 3. Öğrenci + Ek-17 bilgilerini form sorularıyla eşleştir
                 var formVerisi = VerileriEsle(alanEslesmeleri, basvuru);
+                var eksikSorular = alanEslesmeleri
+                    .Where(s => s.Value.Zorunlu && !formVerisi.ContainsKey(s.Key))
+                    .Select(s => s.Value.Baslik)
+                    .ToList();
+                if (eksikSorular.Count > 0)
+                    return (false, "Zorunlu Google Form alanları doldurulamadı: " +
+                        string.Join(", ", eksikSorular));
                 if (formVerisi.Count == 0)
                 {
                     return (false, "Form soruları başvuru alanlarıyla eşleştirilemedi.");
@@ -112,9 +121,9 @@ namespace Lab3_proje.Services
         }
 
         // Google Form HTML'indeki FB_PUBLIC_LOAD_DATA_ JSON'undan (Soru Başlığı -> entry.12345) çıkarır
-        private static Dictionary<string, string> FormAlanlariniCikar(string html)
+        private static Dictionary<string, FormSorusu> FormAlanlariniCikar(string html)
         {
-            var sonuc = new Dictionary<string, string>();
+            var sonuc = new Dictionary<string, FormSorusu>();
             var match = Regex.Match(html, @"var\s+FB_PUBLIC_LOAD_DATA_\s*=\s*(\[.*?\]);\s*</script>", RegexOptions.Singleline);
             if (!match.Success)
                 return sonuc;
@@ -151,7 +160,11 @@ namespace Lab3_proje.Services
                             long entryId = ilkAlan[0].GetInt64();
                             if (!string.IsNullOrWhiteSpace(baslik))
                             {
-                                sonuc[$"entry.{entryId}"] = baslik;
+                                bool zorunlu = ilkAlan.GetArrayLength() > 2 &&
+                                    ilkAlan[2].ValueKind == JsonValueKind.Number &&
+                                    ilkAlan[2].TryGetInt32(out int zorunluDegeri) &&
+                                    zorunluDegeri == 1;
+                                sonuc[$"entry.{entryId}"] = new FormSorusu(baslik, zorunlu);
                             }
                         }
                     }
@@ -166,86 +179,100 @@ namespace Lab3_proje.Services
         }
 
         
-        private static Dictionary<string, string> VerileriEsle(Dictionary<string, string> entryler, StajBasvuru basvuru)
+        private static string BasligiHazirla(string baslik) =>
+            Regex.Replace(baslik.Replace('İ', 'i').Replace('I', 'i').Replace('ı', 'i')
+                .ToLowerInvariant().Replace('ç', 'c').Replace('ğ', 'g')
+                .Replace('ö', 'o').Replace('ş', 's').Replace('ü', 'u'),
+                @"[^a-z0-9]+", " ").Trim();
+
+        private static string? AlanDegeri(string baslik, StajBasvuru basvuru)
         {
-            var veriler = new Dictionary<string, string>();
+            var soru = BasligiHazirla(baslik);
+            bool Icerir(string metin) => soru.Contains(metin, StringComparison.Ordinal);
             var ogr = basvuru.Ogrenci;
+            var adSoyad = (ogr?.Name ?? "").Trim();
+            int sonBosluk = adSoyad.LastIndexOf(' ');
+            var ad = sonBosluk < 0 ? adSoyad : adSoyad[..sonBosluk];
+            var soyad = sonBosluk < 0 ? "" : adSoyad[(sonBosluk + 1)..];
+            bool isletme = Icerir("isletme") || Icerir("kurum") ||
+                Icerir("firma") || Icerir("sirket") || Icerir("isyeri") || Icerir("is yeri");
 
-            string adSoyad = ogr?.Name ?? "";
-            string ogrNo = !string.IsNullOrWhiteSpace(ogr?.OgrenciNo) ? ogr.OgrenciNo : (ogr?.UserName ?? "");
-            string tc = ogr?.TCKimlik ?? "";
-            string bolum = ogr?.OkuduguBolum ?? "";
-            string telefon = ogr?.TelefonNumarası ?? "";
-            string eposta = ogr?.Email ?? "";
-            string adres = ogr?.IkametgahAdresi ?? "";
-
-            foreach (var kv in entryler)
+            if (Icerir("saglik") && Icerir("statu"))
+                return ogr?.SaglikYardimStatüsü;
+            if (Icerir("yurtdisi") || Icerir("yurt disi"))
+                return basvuru.YurtdisiStajMi.HasValue
+                    ? (basvuru.YurtdisiStajMi.Value ? "E" : "H") : null;
+            if (Icerir("devam etmedigi") || Icerir("devamsizlik"))
+                return basvuru.DevamEtmedigiGunSayisi?.ToString();
+            if (Icerir("tc kimlik") || Icerir("t c kimlik") || Icerir("kimlik numara") ||
+                Regex.IsMatch(soru, @"\b(tc|t c|tckn|tckimlik)\b"))
             {
-                string key = kv.Key;
-                string soru = kv.Value
-                    .Replace("İ", "i").Replace("I", "i").Replace("ı", "i")
-                    .ToLowerInvariant()
-                    .Replace('ç', 'c').Replace('ğ', 'g').Replace('ö', 'o')
-                    .Replace('ş', 's').Replace('ü', 'u');
-                string deger = "";
-
-                if (soru.Contains("tc") || soru.Contains("t.c") || soru.Contains("kimlik"))
-                    deger = tc;
-                else if (soru.Contains("e-posta") || soru.Contains("eposta") || soru.Contains("mail"))
-                    deger = eposta;
-                else if (soru.Contains("telefon") || soru.Contains("tel no") || soru.Contains("iletisim"))
-                    deger = telefon;
-                else if ((soru.Contains("ogrenci") && soru.Contains("numara")) ||
-         soru.Contains("ogrenci no") ||
-         soru.Contains("okul no"))
-                    deger = ogrNo;
-                else if (soru.Contains("kurum adres") ||
-                         soru.Contains("firma adres") ||
-                         soru.Contains("isyeri adres") ||
-                         soru.Contains("is yeri adres"))
-                    deger = basvuru.KurumAdresi ?? "";
-                else if (soru.Contains("adres"))
-                    deger = adres;
-                else if (soru.Contains("dogum tarihi"))
-                    deger = ogr != null && ogr.DogumTarihi != DateTime.MinValue
-                        ? ogr.DogumTarihi.ToString("dd.MM.yyyy")
-                        : "";
-                else if ((soru.Contains("ad") && soru.Contains("soyad")) ||
-                         soru.Contains("ogrenci ad"))
-                    deger = adSoyad;
-                else if (soru.Contains("bolum"))
-                    deger = bolum;
-                else if (soru.Contains("kurum") ||
-                         soru.Contains("firma") ||
-                         soru.Contains("sirket") ||
-                         soru.Contains("isyeri"))
-                    deger = basvuru.KurumAdi;
-                else if (soru.Contains("baslangic") || soru.Contains("baslama tarihi"))
-                    deger = basvuru.StajBaslangicTarihi.ToString("dd.MM.yyyy");
-                else if (soru.Contains("bitis"))
-                    deger = basvuru.StajBitisTarihi.ToString("dd.MM.yyyy");
-                else if (soru.Contains("gun sayisi") ||
-                         soru.Contains("sure") ||
-                         soru.Contains("is gunu"))
-                    deger = basvuru.HesaplanmısStajGunSayısı.ToString();
-                else if (soru.Contains("haftalik") || soru.Contains("staj gunleri"))
-                    deger = basvuru.SecilenHaftalikGunler;
-                else if (soru.Contains("ogretim") ||
-                         soru.Contains("donem") ||
-                         soru.Contains("yariyil"))
-                    deger = $"{basvuru.OgretimYili} {basvuru.Yariyil}".Trim();
-                else if (soru.Contains("muhendis"))
-                    deger = basvuru.MuhendisSayisi.ToString();
-
-                if (!string.IsNullOrWhiteSpace(deger))
-                {
-                    veriler[key] = deger;
-                }
+                var tc = ogr?.TCKimlik;
+                if (Icerir("uyruk") && !string.IsNullOrWhiteSpace(ogr?.Uyruk) &&
+                    ogr.Uyruk != "TC" && ogr.Uyruk != "T.C.")
+                    return tc + " / " + ogr.Uyruk;
+                return tc;
             }
-
-            return veriler;
+            if (Icerir("uyruk"))
+                return ogr?.Uyruk;
+            if (Icerir("mail") || Icerir("e posta"))
+                return isletme ? null : ogr?.Email;
+            if (Icerir("telefon") || Icerir("tel no") || Icerir("iletisim"))
+                return isletme ? null : ogr?.TelefonNumarası;
+            if ((Icerir("ogrenci") && (Icerir("numara") || Icerir(" no"))) ||
+                Icerir("okul no"))
+                return !string.IsNullOrWhiteSpace(ogr?.OgrenciNo) ? ogr.OgrenciNo : ogr?.UserName;
+            if (isletme && Icerir("adres"))
+                return (Icerir("adi") || Icerir("ad adres"))
+                    ? string.Join(Environment.NewLine, new[] { basvuru.KurumAdi, basvuru.KurumAdresi }
+                        .Where(s => !string.IsNullOrWhiteSpace(s)))
+                    : basvuru.KurumAdresi;
+            if (Icerir("adres") || Icerir("ikamet"))
+                return ogr?.IkametgahAdresi;
+            if (Icerir("dogum tarihi"))
+                return ogr != null && ogr.DogumTarihi != DateTime.MinValue
+                    ? ogr.DogumTarihi.ToString("dd.MM.yyyy") : null;
+            if (Icerir("baslangic") || Icerir("baslama tarihi"))
+                return basvuru.StajBaslangicTarihi.ToString("dd.MM.yyyy");
+            if (Icerir("bitis"))
+                return basvuru.StajBitisTarihi.ToString("dd.MM.yyyy");
+            if (Icerir("haftalik") || Icerir("staj gunleri"))
+                return basvuru.SecilenHaftalikGunler;
+            if (Icerir("muhendis") && Icerir("sayisi"))
+                return basvuru.MuhendisSayisi.ToString();
+            if (Icerir("gun sayisi") || Icerir("sure") || Icerir("is gunu"))
+                return basvuru.HesaplanmısStajGunSayısı.ToString();
+            if (Icerir("ogretim") || Icerir("donem") || Icerir("yariyil"))
+                return $"{basvuru.OgretimYili} {basvuru.Yariyil}".Trim();
+            if (Icerir("bolum"))
+                return ogr?.OkuduguBolum;
+            if (isletme && (Icerir("adi") || Icerir("isim") || soru == "firma" ||
+                soru == "kurum" || soru == "isletme" || soru == "sirket"))
+                return basvuru.KurumAdi;
+            if (Icerir("soyad") && (Icerir("ad soyad") || Icerir("adi soyadi") ||
+                Icerir("ad ve soyad") || Icerir("ogrenci adi")))
+                return adSoyad;
+            if (soru == "soyadi" || soru == "soyad" || soru == "ogrenci soyadi")
+                return soyad;
+            if (soru == "adi" || soru == "ad" || soru == "ogrenci adi" || soru == "ogrenci ad")
+                return ad;
+            if (soru == "ad soyad" || soru == "adi soyadi")
+                return adSoyad;
+            return null;
         }
 
+        private static Dictionary<string, string> VerileriEsle(
+            Dictionary<string, FormSorusu> entryler, StajBasvuru basvuru)
+        {
+            var veriler = new Dictionary<string, string>();
+            foreach (var entry in entryler)
+            {
+                var deger = AlanDegeri(entry.Value.Baslik, basvuru);
+                if (!string.IsNullOrWhiteSpace(deger))
+                    veriler[entry.Key] = deger;
+            }
+            return veriler;
+        }
         private static string FormResponseUrlOlustur(string viewFormUrl)
         {
             var temiz = viewFormUrl.Split('?')[0].TrimEnd('/');

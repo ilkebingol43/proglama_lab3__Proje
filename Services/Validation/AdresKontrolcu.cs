@@ -25,12 +25,17 @@ namespace Lab3_proje.Services.Validation
                 return false;
             }
 
-            // Türkçe büyük/küçük harf duyarsız regex eşleştirmeleri
-            var mahMatch = Regex.Match(adres, @"\b(mahallesi|mahalle|mah\.?)\b", RegexOptions.IgnoreCase);
-            var cadSokMatch = Regex.Match(adres, @"\b(caddesi|cadde|cad\.?|sokağı|sokagi|sokak|sok\.?|sk\.?|bulvarı|bulvari|bulvar|blv\.?)\b", RegexOptions.IgnoreCase);
-            var binaNoMatch = Regex.Match(adres, @"\b(bina\s*no|dış\s*kapı|dis\s*kapi|(?<!daire\s+)no)\s*[:.]?\s*\d+[a-zA-Z]?\b", RegexOptions.IgnoreCase);
-            var daireNoMatch = Regex.Match(adres, @"\b(daire\s*no|daire|d\s*[:.]|iç\s*kapı|ic\s*kapi)\s*[:.]?\s*\d+\b", RegexOptions.IgnoreCase);
-            var ilceIlMatch = Regex.Match(adres, @"\b[\p{L}]{2,}\s*/\s*[\p{L}]{2,}\b", RegexOptions.IgnoreCase);
+            // Türkçe harfleri eşleştirmeden önce tek biçime getir.
+            // Böylece sunucunun kültür ayarı sonucu değiştirmez.
+            string kontrolAdresi = adres.Replace('İ', 'i').Replace('I', 'i')
+                .Replace('ı', 'i').ToLowerInvariant()
+                .Replace('ç', 'c').Replace('ğ', 'g').Replace('ö', 'o')
+                .Replace('ş', 's').Replace('ü', 'u');
+            var mahMatch = Regex.Match(kontrolAdresi, @"\b(mahallesi|mahalle|mah)\b");
+            var cadSokMatch = Regex.Match(kontrolAdresi, @"\b(caddesi|cadde|cad|sokagi|sokak|sok|sk|bulvari|bulvar|blv)\b");
+            var binaNoMatch = Regex.Match(kontrolAdresi, @"\b(bina\s*no|dis\s*kapi(?:\s*no)?|(?<!daire\s+)no)\s*[:.]?\s*\d+[a-z]?\b");
+            var daireNoMatch = Regex.Match(kontrolAdresi, @"\b(daire\s*no|daire|d\s*[:.]|ic\s*kapi(?:\s*no)?)\s*[:.]?\s*\d+\b");
+            var ilceIlMatch = Regex.Match(kontrolAdresi, @"\b[\p{L}]{2,}\s*/\s*[\p{L}]{2,}\b");
 
             var eksikler = new List<string>();
             if (!mahMatch.Success) eksikler.Add("Mahalle");
