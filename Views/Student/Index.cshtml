@@ -210,6 +210,8 @@
                         <div class="card-body p-4">
                             @{
                                 var raporNotu = Model.raporMesajı ?? string.Empty;
+                                var ocrMetni = Model.OcrMetni ?? string.Empty;
+                                bool ocrVar = !string.IsNullOrWhiteSpace(ocrMetni);
                                 bool ocrBasarisizVeyaMetinYok =
                                     Model.OcrDurumu == "Basarisiz" ||
                                     raporNotu.Contains("Belgeden metin çıkarılamadı", StringComparison.OrdinalIgnoreCase) ||
@@ -220,6 +222,203 @@
                                     : (Model.Statu == "Onaylandi" || Model.Statu == "Tamamlandi")
                                         ? "alert-success"
                                         : "alert-warning";
+
+                                var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+                                string MetniHazirla(string? deger) =>
+                                    System.Text.RegularExpressions.Regex
+                                        .Replace((deger ?? "").ToUpper(turkce), @"\s+", " ")
+                                        .Trim();
+
+                                string Rakamlar(string? deger) =>
+                                    System.Text.RegularExpressions.Regex.Replace(deger ?? "", @"\D", "");
+
+                                string IlkSayi(string? metin) =>
+                                    System.Text.RegularExpressions.Regex.Match(metin ?? "", @"^\s*\d+").Value.Trim();
+
+                                var aramaMetni = MetniHazirla(ocrMetni);
+
+                                bool MetindeVarMi(string? deger)
+                                {
+                                    var aranan = MetniHazirla(deger);
+                                    return aranan.Length > 0 && aramaMetni.Contains(aranan);
+                                }
+
+                                bool NumaraMetindeVarMi(string? deger)
+                                {
+                                    var aranan = (deger ?? "").Trim();
+                                    return aranan.Length > 0 &&
+                                        System.Text.RegularExpressions.Regex.IsMatch(
+                                            ocrMetni,
+                                            @"(?<!\d)" + System.Text.RegularExpressions.Regex.Escape(aranan) + @"(?!\d)");
+                                }
+
+                                bool FirmaAdiEslesirMi(string? okunan, string? kayitli)
+                                {
+                                    string[] Kelimeler(string? metin) =>
+                                        System.Text.RegularExpressions.Regex.Matches(MetniHazirla(metin), @"[\p{L}\p{N}]+")
+                                            .Select(m => m.Value)
+                                            .OrderBy(k => k, StringComparer.Ordinal)
+                                            .ToArray();
+
+                                    var okunanKelimeler = Kelimeler(okunan);
+                                    var kayitliKelimeler = Kelimeler(kayitli);
+                                    return kayitliKelimeler.Length > 0 && okunanKelimeler.SequenceEqual(kayitliKelimeler);
+                                }
+
+                                bool FirmaAdiOcrBenzerMi(string? okunan, string? kayitli) =>
+                                    !FirmaAdiEslesirMi(okunan, kayitli) &&
+                                    FirmaAdiEslesirMi(
+                                        MetniHazirla(okunan).Replace("RN", "M"),
+                                        MetniHazirla(kayitli).Replace("RN", "M"));
+
+                                bool KutudakiTarihEslesiyor(Lab3_proje.Services.Ocr.OcrSatirKontrolu.Sonuc kutu, DateTime beklenenTarih)
+                                {
+                                    if (!kutu.EtiketBulundu || string.IsNullOrWhiteSpace(kutu.OkunanMetin))
+                                        return false;
+
+                                    string okunan = System.Text.RegularExpressions.Regex.Replace(
+                                        kutu.OkunanMetin.Trim(), @"\s*[/.\-]\s*", "/");
+
+                                    return DateTime.TryParseExact(
+                                        okunan,
+                                        new[] { "d/M/yyyy", "dd/MM/yyyy" },
+                                        turkce,
+                                        System.Globalization.DateTimeStyles.None,
+                                        out var belgedeTarih) && belgedeTarih.Date == beklenenTarih.Date;
+                                }
+
+                                var ogrenciNumarasi = string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo)
+                                    ? ogrenci?.UserName ?? ""
+                                    : ogrenci.OgrenciNo;
+                                var kayitliTc = ogrenci?.TCKimlik ?? "";
+                                var kayitliBolum = ogrenci?.OkuduguBolum ?? "";
+                                var dogumTarihi = ogrenci != null && ogrenci.DogumTarihi != DateTime.MinValue
+                                    ? ogrenci.DogumTarihi.ToString("dd.MM.yyyy")
+                                    : "";
+                                var kayitliDogum = ogrenci != null && ogrenci.DogumTarihi != DateTime.MinValue
+                                    ? ogrenci.DogumTarihi.ToString("ddMMyyyy")
+                                    : "";
+                                var oncekiStajGunu = ogrenci != null ? ogrenci.OncekiStajGünSayisi.ToString() : "0";
+                                var kayitliYillar = Rakamlar(Model.OgretimYili);
+
+                                var adSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "ADI", "SOYADI");
+                                var numaraSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "ÖĞRENCİ", "NUMARASI");
+                                var tcSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "T.C.", "KİMLİK", "NO/UYRUĞU");
+                                var dogumSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "DOĞUM", "TARİHİ");
+                                var bolumSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "BÖLÜMÜ");
+                                var ogretimYiliSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "ÖĞRETİM", "YILI");
+                                var baslangicSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "Staj", "Başlama", "Tarihi");
+                                var bitisSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "Staj", "Bitiş", "Tarihi");
+                                var stajGunuSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, true, "STAJ", "GÜN", "SAYISI");
+                                var muhendisSayisiSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, "MÜHENDİS", "SAYISI");
+
+                                var firmaAdiSatiri = new Lab3_proje.Services.Ocr.OcrSatirKontrolu.Sonuc(false, "");
+                                foreach (var etiket in new[] { "İŞLETME", "KURUM", "FİRMA", "İŞYERİ" })
+                                {
+                                    var aday = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, false, 40, 85, etiket, "ADI");
+                                    if (aday.EtiketBulundu && !string.IsNullOrWhiteSpace(aday.OkunanMetin))
+                                    {
+                                        firmaAdiSatiri = aday;
+                                        break;
+                                    }
+                                }
+                                if (!firmaAdiSatiri.EtiketBulundu)
+                                {
+                                    firmaAdiSatiri = Lab3_proje.Services.Ocr.OcrSatirKontrolu.EtiketinSagindakiMetin(Model.OcrSonucJson, false, 45, 65, "ADI");
+                                }
+
+                                var okunanNumara = System.Text.RegularExpressions.Regex.Replace(numaraSatiri.OkunanMetin, @"\s+", "");
+                                var okunanTc = Rakamlar(tcSatiri.OkunanMetin);
+                                var okunanDogum = Rakamlar(dogumSatiri.OkunanMetin);
+                                var okunanYillar = Rakamlar(ogretimYiliSatiri.OkunanMetin);
+                                var okunanStajGunu = IlkSayi(stajGunuSatiri.OkunanMetin);
+                                var okunanMuhendisSayisi = IlkSayi(muhendisSayisiSatiri.OkunanMetin);
+
+                                bool formAdUyusmaz = raporNotu.Contains("Öğrenci adı formda", StringComparison.OrdinalIgnoreCase);
+                                bool formNoUyusmaz = raporNotu.Contains("Öğrenci numarası formda", StringComparison.OrdinalIgnoreCase);
+                                bool formTcUyusmaz = raporNotu.Contains("T.C. Kimlik No formda", StringComparison.OrdinalIgnoreCase);
+                                bool formEmailUyusmaz = raporNotu.Contains("E-posta adresi formda", StringComparison.OrdinalIgnoreCase);
+
+                                string DurumMetin(string? girilen, bool formUyusmaz, bool belgedeEslesti, bool benzer = false)
+                                {
+                                    if (formUyusmaz) return "uyusmuyor";
+                                    if (string.IsNullOrWhiteSpace(girilen)) return "bos";
+                                    if (ocrBasarisizVeyaMetinYok || !ocrVar) return "bekliyor";
+                                    if (belgedeEslesti) return "eslesti";
+                                    if (benzer) return "benzer";
+                                    return "uyusmuyor";
+                                }
+
+                                string OkunanAciklama(string? kutuMetni, bool eslesti, bool formUyusmaz = false)
+                                {
+                                    if (formUyusmaz) return "Form bilgisi kayıtlı öğrenciyle uyuşmuyor";
+                                    if (ocrBasarisizVeyaMetinYok || !ocrVar) return "Belge metni / OCR sonucu yönetici incelemesinde";
+                                    if (!string.IsNullOrWhiteSpace(kutuMetni)) return $"Belgede okunan: {kutuMetni}";
+                                    return eslesti ? "Belge metninde görüldü" : "Belgede doğrulanamadı";
+                                }
+
+                                bool adEslesti = (!string.IsNullOrWhiteSpace(adSatiri.OkunanMetin) && MetniHazirla(adSatiri.OkunanMetin) == MetniHazirla(ogrenci?.Name))
+                                    || MetindeVarMi(ogrenci?.Name);
+                                bool noEslesti = (!string.IsNullOrWhiteSpace(okunanNumara) && okunanNumara == ogrenciNumarasi.Trim())
+                                    || NumaraMetindeVarMi(ogrenciNumarasi);
+                                bool tcEslesti = (!string.IsNullOrWhiteSpace(okunanTc) && okunanTc == kayitliTc)
+                                    || NumaraMetindeVarMi(kayitliTc);
+                                bool dogumEslesti = (!string.IsNullOrWhiteSpace(okunanDogum) && okunanDogum == kayitliDogum)
+                                    || MetindeVarMi(dogumTarihi);
+                                bool bolumEslesti = (!string.IsNullOrWhiteSpace(bolumSatiri.OkunanMetin) && MetniHazirla(bolumSatiri.OkunanMetin) == MetniHazirla(kayitliBolum))
+                                    || MetindeVarMi(kayitliBolum);
+                                bool emailEslesti = MetindeVarMi(ogrenci?.Email);
+                                bool telEslesti = Lab3_proje.Services.Ocr.OcrMetinEsleme.TelefonMetindeVarMi(ocrMetni, ogrenci?.TelefonNumarası);
+                                bool adresEslesti = Lab3_proje.Services.Ocr.OcrMetinEsleme.AdresMetindeVarMi(ocrMetni, ogrenci?.IkametgahAdresi);
+                                bool ogretimYiliEslesti = (!string.IsNullOrWhiteSpace(okunanYillar) && okunanYillar == kayitliYillar)
+                                    || Lab3_proje.Services.Ocr.OcrMetinEsleme.OgretimYiliMetindeVarMi(ocrMetni, Model.OgretimYili);
+                                bool oncekiStajEslesti = oncekiStajGunu != "0" && NumaraMetindeVarMi(oncekiStajGunu);
+                                bool firmaEslesiyor = (firmaAdiSatiri.EtiketBulundu && FirmaAdiEslesirMi(firmaAdiSatiri.OkunanMetin, Model.KurumAdi))
+                                    || MetindeVarMi(Model.KurumAdi);
+                                bool firmaBenzer = !firmaEslesiyor && firmaAdiSatiri.EtiketBulundu && FirmaAdiOcrBenzerMi(firmaAdiSatiri.OkunanMetin, Model.KurumAdi);
+                                bool kurumAdresEslesti = Lab3_proje.Services.Ocr.OcrMetinEsleme.AdresMetindeVarMi(ocrMetni, Model.KurumAdresi)
+                                    || MetindeVarMi(Model.KurumAdresi);
+                                bool muhendisEslesti = muhendisSayisiSatiri.EtiketBulundu && okunanMuhendisSayisi.Length > 0
+                                    && okunanMuhendisSayisi == Model.MuhendisSayisi.ToString();
+                                bool baslangicEslesti = KutudakiTarihEslesiyor(baslangicSatiri, Model.StajBaslangicTarihi)
+                                    || (!baslangicSatiri.EtiketBulundu && MetindeVarMi(Model.StajBaslangicTarihi.ToString("dd.MM.yyyy")));
+                                bool bitisEslesti = KutudakiTarihEslesiyor(bitisSatiri, Model.StajBitisTarihi)
+                                    || (!bitisSatiri.EtiketBulundu && MetindeVarMi(Model.StajBitisTarihi.ToString("dd.MM.yyyy")));
+                                bool stajGunuEslesti = stajGunuSatiri.EtiketBulundu && okunanStajGunu.Length > 0
+                                    && okunanStajGunu == Model.HesaplanmısStajGunSayısı.ToString();
+
+                                string OnayDurumu(bool? deger, bool beklenen) =>
+                                    !deger.HasValue ? "bekliyor" : (deger.Value == beklenen ? "eslesti" : "uyusmuyor");
+
+                                string OnayAciklama(bool? deger, bool beklenen) =>
+                                    !deger.HasValue
+                                        ? "Yönetici tarafından gözle incelenecek"
+                                        : (deger.Value ? "Yönetici incelemesi: Belgede var" : "Yönetici incelemesi: Belgede yok");
+
+                                var kontrolSatirlari = new List<(string Alan, string Girilen, string Aciklama, string Durum)>
+                                {
+                                    ("Öğrenci Adı Soyadı", ogrenci?.Name ?? "-", OkunanAciklama(adSatiri.OkunanMetin, adEslesti, formAdUyusmaz), DurumMetin(ogrenci?.Name, formAdUyusmaz, adEslesti)),
+                                    ("Öğrenci Numarası", string.IsNullOrWhiteSpace(ogrenciNumarasi) ? "-" : ogrenciNumarasi, OkunanAciklama(numaraSatiri.OkunanMetin, noEslesti, formNoUyusmaz), DurumMetin(ogrenciNumarasi, formNoUyusmaz, noEslesti)),
+                                    ("T.C. Kimlik No", string.IsNullOrWhiteSpace(kayitliTc) ? "-" : kayitliTc, OkunanAciklama(tcSatiri.OkunanMetin, tcEslesti, formTcUyusmaz), DurumMetin(kayitliTc, formTcUyusmaz, tcEslesti)),
+                                    ("Doğum Tarihi", string.IsNullOrWhiteSpace(dogumTarihi) ? "-" : dogumTarihi, OkunanAciklama(dogumSatiri.OkunanMetin, dogumEslesti), DurumMetin(dogumTarihi, false, dogumEslesti)),
+                                    ("Okuduğu Bölüm", string.IsNullOrWhiteSpace(kayitliBolum) ? "-" : kayitliBolum, OkunanAciklama(bolumSatiri.OkunanMetin, bolumEslesti), DurumMetin(kayitliBolum, false, bolumEslesti)),
+                                    ("E-posta", string.IsNullOrWhiteSpace(ogrenci?.Email) ? "-" : ogrenci.Email, OkunanAciklama(null, emailEslesti, formEmailUyusmaz), DurumMetin(ogrenci?.Email, formEmailUyusmaz, emailEslesti)),
+                                    ("Telefon No", string.IsNullOrWhiteSpace(ogrenci?.TelefonNumarası) ? "-" : ogrenci.TelefonNumarası, OkunanAciklama(null, telEslesti), DurumMetin(ogrenci?.TelefonNumarası, false, telEslesti)),
+                                    ("İkametgâh Adresi", string.IsNullOrWhiteSpace(ogrenci?.IkametgahAdresi) ? "-" : ogrenci.IkametgahAdresi, OkunanAciklama(null, adresEslesti), DurumMetin(ogrenci?.IkametgahAdresi, false, adresEslesti)),
+                                    ("Öğretim Yılı", string.IsNullOrWhiteSpace(Model.OgretimYili) ? "-" : $"{Model.OgretimYili} {Model.Yariyil}".Trim(), OkunanAciklama(ogretimYiliSatiri.OkunanMetin, ogretimYiliEslesti), DurumMetin(Model.OgretimYili, false, ogretimYiliEslesti)),
+                                    ("Önceki Staj Gün Sayısı", oncekiStajGunu, oncekiStajGunu == "0" ? "Önceki staj yok (belge üzerinde kontrol edilir)" : OkunanAciklama(null, oncekiStajEslesti), oncekiStajGunu == "0" ? "bekliyor" : DurumMetin(oncekiStajGunu, false, oncekiStajEslesti)),
+                                    ("Kurum / Firma Adı", string.IsNullOrWhiteSpace(Model.KurumAdi) ? "-" : Model.KurumAdi, OkunanAciklama(firmaAdiSatiri.OkunanMetin, firmaEslesiyor), DurumMetin(Model.KurumAdi, false, firmaEslesiyor, firmaBenzer)),
+                                    ("İşletme Adresi", string.IsNullOrWhiteSpace(Model.KurumAdresi) ? "-" : Model.KurumAdresi, OkunanAciklama(null, kurumAdresEslesti), DurumMetin(Model.KurumAdresi, false, kurumAdresEslesti)),
+                                    ("Kurumdaki Mühendis Sayısı", Model.MuhendisSayisi.ToString(), OkunanAciklama(okunanMuhendisSayisi, muhendisEslesti), DurumMetin(Model.MuhendisSayisi.ToString(), false, muhendisEslesti)),
+                                    ("Staj Başlangıç Tarihi", Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"), OkunanAciklama(baslangicSatiri.OkunanMetin, baslangicEslesti), DurumMetin(Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"), false, baslangicEslesti)),
+                                    ("Staj Bitiş Tarihi", Model.StajBitisTarihi.ToString("dd.MM.yyyy"), OkunanAciklama(bitisSatiri.OkunanMetin, bitisEslesti), DurumMetin(Model.StajBitisTarihi.ToString("dd.MM.yyyy"), false, bitisEslesti)),
+                                    ("Hesaplanan Staj Süresi", $"{Model.HesaplanmısStajGunSayısı} İş Günü", OkunanAciklama(okunanStajGunu, stajGunuEslesti), DurumMetin(Model.HesaplanmısStajGunSayısı.ToString(), false, stajGunuEslesti)),
+                                    ("İşveren / Yetkili İmzası", "Belgede olmalı", OnayAciklama(Model.IsverenImzasiVarMi, true), OnayDurumu(Model.IsverenImzasiVarMi, true)),
+                                    ("İş Yeri Kaşesi", "Belgede olmalı", OnayAciklama(Model.IsyeriKasesiVarMi, true), OnayDurumu(Model.IsyeriKasesiVarMi, true)),
+                                    ("Öğrenci Onay / İmza Alanı", "Boş olmalı", OnayAciklama(Model.OgrenciImzasiVarMi, false), OnayDurumu(Model.OgrenciImzasiVarMi, false)),
+                                    ("Staj Danışmanı Onay / İmza", "Boş olmalı", OnayAciklama(Model.DanismanImzasiVarMi, false), OnayDurumu(Model.DanismanImzasiVarMi, false))
+                                };
                             }
 
                             @if (!string.IsNullOrWhiteSpace(Model.raporMesajı))
@@ -229,9 +428,9 @@
                                 </div>
                             }
 
-                            <div class="table-responsive">
+                            <div class="table-responsive border rounded-3" style="max-height: 380px; overflow-y: auto;">
                                 <table class="table table-bordered table-hover align-middle mb-0">
-                                    <thead class="table-light">
+                                    <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
                                         <tr>
                                             <th>Kontrol Edilen Alan</th>
                                             <th>Kullanıcının Sisteme Girdiği Bilgi</th>
@@ -240,102 +439,36 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr>
-                                            <td class="fw-semibold">Öğrenci Adı Soyadı</td>
-                                            <td>@(ogrenci?.Name ?? "-")</td>
-                                            <td>Belge metin içeriğinde tarandı</td>
-                                            <td class="text-center">
-                                                @if (ocrBasarisizVeyaMetinYok)
-                                                {
-                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
-                                                }
-                                                else if (raporNotu.Contains("Öğrenci adı", StringComparison.OrdinalIgnoreCase))
-                                                {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-success">✓ Eşleşti</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold">Öğrenci Numarası</td>
-                                            <td>@(string.IsNullOrWhiteSpace(ogrenci?.OgrenciNo) ? (ogrenci?.UserName ?? "-") : ogrenci.OgrenciNo)</td>
-                                            <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
-                                            <td class="text-center">
-                                                @if (ocrBasarisizVeyaMetinYok)
-                                                {
-                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
-                                                }
-                                                else if (raporNotu.Contains("Öğrenci numarası", StringComparison.OrdinalIgnoreCase))
-                                                {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-success">✓ Eşleşti</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold">T.C. Kimlik No</td>
-                                            <td>@(string.IsNullOrWhiteSpace(ogrenci?.TCKimlik) ? "-" : ogrenci.TCKimlik)</td>
-                                            <td>Form ve belge içeriği veritabanıyla karşılaştırıldı</td>
-                                            <td class="text-center">
-                                                @if (ocrBasarisizVeyaMetinYok)
-                                                {
-                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
-                                                }
-                                                else if (raporNotu.Contains("T.C. Kimlik No", StringComparison.OrdinalIgnoreCase) ||
-                                                         raporNotu.Contains("T.C. kimlik numarası", StringComparison.OrdinalIgnoreCase))
-                                                {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-success">✓ Eşleşti</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold">Staj Tarih Aralığı</td>
-                                            <td>@Model.StajBaslangicTarihi.ToString("dd.MM.yyyy") - @Model.StajBitisTarihi.ToString("dd.MM.yyyy")</td>
-                                            <td>Belgedeki staj tarihleriyle karşılaştırıldı</td>
-                                            <td class="text-center">
-                                                @if (ocrBasarisizVeyaMetinYok)
-                                                {
-                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
-                                                }
-                                                else if (raporNotu.Contains("tarihi", StringComparison.OrdinalIgnoreCase))
-                                                {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-success">✓ Eşleşti</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold">Hesaplanan Staj Süresi</td>
-                                            <td>@Model.HesaplanmısStajGunSayısı İş Günü</td>
-                                            <td>Resmi tatiller düşüldü ve belgeyle karşılaştırıldı</td>
-                                            <td class="text-center">
-                                                @if (ocrBasarisizVeyaMetinYok)
-                                                {
-                                                    <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
-                                                }
-                                                else if (raporNotu.Contains("staj gün sayısı", StringComparison.OrdinalIgnoreCase))
-                                                {
-                                                    <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-success">✓ Eşleşti</span>
-                                                }
-                                            </td>
-                                        </tr>
+                                        @foreach (var satir in kontrolSatirlari)
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@satir.Alan</td>
+                                                <td>@satir.Girilen</td>
+                                                <td class="small text-secondary">@satir.Aciklama</td>
+                                                <td class="text-center">
+                                                    @if (satir.Durum == "eslesti")
+                                                    {
+                                                        <span class="badge bg-success">✓ Eşleşti</span>
+                                                    }
+                                                    else if (satir.Durum == "benzer")
+                                                    {
+                                                        <span class="badge bg-warning text-dark">~ OCR Yazımı Benzer</span>
+                                                    }
+                                                    else if (satir.Durum == "uyusmuyor")
+                                                    {
+                                                        <span class="badge bg-danger">✗ Uyuşmuyor / Kontrol Gerekli</span>
+                                                    }
+                                                    else if (satir.Durum == "bos")
+                                                    {
+                                                        <span class="badge bg-secondary">Kayıtlı Bilgi Yok</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-warning text-dark">⏳ Yönetici İncelemesinde</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
                                     </tbody>
                                 </table>
                             </div>
