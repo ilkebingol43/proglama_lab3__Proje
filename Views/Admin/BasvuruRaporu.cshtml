@@ -4,6 +4,17 @@
     ViewData["Title"] = "Başvuru Raporu";
 
     var ogrenci = Model.Ogrenci;
+    var onayOnerisi = ViewBag.OnayOnerisi as Lab3_proje.Services.Ocr.Ek16OnayOnerisi;
+    var isverenSecimi = Model.IsverenImzasiVarMi ?? onayOnerisi?.Isveren;
+    var kaseSecimi = Model.IsyeriKasesiVarMi ?? onayOnerisi?.Kase;
+    var ogrenciSecimi = Model.OgrenciImzasiVarMi ?? onayOnerisi?.Ogrenci;
+    var danismanSecimi = Model.DanismanImzasiVarMi ?? onayOnerisi?.Danisman;
+    string OneriMetni(bool? iz) => iz switch
+    {
+        true => "İz görüldü",
+        false => "Belirgin iz görülmedi",
+        _ => "Belirsiz"
+    };
     var ocrMetni = Model.OcrMetni ?? "";
     var turkce = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
@@ -105,6 +116,9 @@
         firmaAdiSatiri.EtiketBulundu &&
         FirmaAdiOcrBenzerMi(firmaAdiSatiri.OkunanMetin, Model.KurumAdi);
 
+    var epostaAdayi = Lab3_proje.Services.Ocr.OcrMetinEsleme
+        .EpostaBenzerAday(ocrMetni, ogrenci?.Email);
+
     var alanlar = new (string Alan, string Beklenen, bool Goruldu)[]
     {
         ("Öğrenci adı soyadı",
@@ -121,7 +135,8 @@
 
         ("Doğum tarihi",
             dogumTarihi,
-            MetindeVarMi(dogumTarihi)),
+            Lab3_proje.Services.Ocr.OcrMetinEsleme.TarihMetindeVarMi(
+                ocrMetni, dogumTarihi)),
 
         ("Bölüm",
             ogrenci?.OkuduguBolum ?? "",
@@ -129,7 +144,8 @@
 
         ("E-posta",
             ogrenci?.Email ?? "",
-            MetindeVarMi(ogrenci?.Email)),
+            Lab3_proje.Services.Ocr.OcrMetinEsleme.EpostaMetindeVarMi(
+                ocrMetni, ogrenci?.Email)),
 
         ("Telefon",
             ogrenci?.TelefonNumarası ?? "",
@@ -260,12 +276,21 @@
         ? ogrenci.DogumTarihi.ToString("ddMMyyyy")
         : "";
 
-    var okunanNumara = System.Text.RegularExpressions.Regex
-        .Replace(numaraSatiri.OkunanMetin, @"\s+", "");
-
-    var okunanTc = Rakamlar(tcSatiri.OkunanMetin);
-    var okunanDogum = Rakamlar(dogumSatiri.OkunanMetin);
-    var okunanYillar = Rakamlar(ogretimYiliSatiri.OkunanMetin);
+    var okunanAd = Lab3_proje.Services.Ocr.OcrMetinEsleme
+        .AdSoyadAyikla(adSatiri.OkunanMetin);
+    var okunanNumara = Lab3_proje.Services.Ocr.OcrMetinEsleme
+        .NumaraAyikla(numaraSatiri.OkunanMetin, ogrenciNumarasi.Trim().Length);
+    var okunanTc = Lab3_proje.Services.Ocr.OcrMetinEsleme
+        .NumaraAyikla(tcSatiri.OkunanMetin, 11);
+    var okunanDogumMetni = Lab3_proje.Services.Ocr.OcrMetinEsleme
+        .TarihiAyikla(dogumSatiri.OkunanMetin);
+    var dogumTarihiAdayi = string.IsNullOrWhiteSpace(okunanDogumMetni)
+        ? Lab3_proje.Services.Ocr.OcrMetinEsleme.TarihiAyikla(numaraSatiri.OkunanMetin)
+        : "";
+    var okunanDogum = Rakamlar(okunanDogumMetni);
+    var okunanYilMetni = Lab3_proje.Services.Ocr.OcrMetinEsleme
+        .OgretimYiliAyikla(ogretimYiliSatiri.OkunanMetin);
+    var okunanYillar = Rakamlar(okunanYilMetni);
 
     var konumAlanlari = new
         (string Alan,
@@ -277,16 +302,16 @@
     {
         (
             "Öğrenci adı soyadı",
-            adSatiri.OkunanMetin,
+            okunanAd,
             ogrenci?.Name ?? "",
             adSatiri.EtiketBulundu,
             !string.IsNullOrWhiteSpace(ogrenci?.Name),
-            MetniHazirla(adSatiri.OkunanMetin) ==
+            MetniHazirla(okunanAd) ==
                 MetniHazirla(ogrenci?.Name)
         ),
         (
             "Öğrenci numarası",
-            numaraSatiri.OkunanMetin,
+            okunanNumara,
             ogrenciNumarasi,
             numaraSatiri.EtiketBulundu,
             !string.IsNullOrWhiteSpace(ogrenciNumarasi),
@@ -294,7 +319,7 @@
         ),
         (
             "T.C. kimlik numarası",
-            string.IsNullOrWhiteSpace(tcSatiri.OkunanMetin)
+            string.IsNullOrWhiteSpace(okunanTc)
                 ? ""
                 : "OCR tarafından okundu",
             string.IsNullOrWhiteSpace(kayitliTc)
@@ -306,9 +331,9 @@
         ),
         (
             "Doğum tarihi",
-            dogumSatiri.OkunanMetin,
+            string.IsNullOrWhiteSpace(okunanDogumMetni) ? dogumTarihiAdayi : okunanDogumMetni,
             dogumTarihi,
-            dogumSatiri.EtiketBulundu,
+            dogumSatiri.EtiketBulundu && !string.IsNullOrWhiteSpace(okunanDogumMetni),
             kayitliDogum.Length == 8,
             okunanDogum == kayitliDogum
         ),
@@ -323,7 +348,7 @@
         ),
         (
             "Öğretim yılı",
-            ogretimYiliSatiri.OkunanMetin,
+            okunanYilMetni,
             Model.OgretimYili,
             ogretimYiliSatiri.EtiketBulundu,
             kayitliYillar.Length == 8,
@@ -514,6 +539,11 @@
                                                 <span class="badge bg-warning text-dark">
                                                     OCR yazımı benzer
                                                 </span>
+                                            }
+                                            else if (alan.Alan == "E-posta" && !string.IsNullOrWhiteSpace(epostaAdayi))
+                                            {
+                                                <span class="badge bg-warning text-dark">OCR yazımı farklı</span>
+                                                <small class="d-block">Okunan aday: @epostaAdayi</small>
                                             }
                                             else
                                             {
@@ -796,9 +826,21 @@
             }
 
             <p class="text-muted">
-                OCR'ın “İmza / Kaşe” yazısını okuması gerçek bir imza veya
-                kaşe bulunduğunu göstermez. Belgeyi açıp her alanı gözle inceleyin.
+                Görüntüdeki izlere göre önerilen seçimleri belgeyle doğrulayın.
+                İz tespiti imza veya kaşenin gerçekliğini doğrulamaz.
             </p>
+            @if (onayOnerisi == null)
+            {
+                <div class="alert alert-warning">
+                    @(ViewBag.OnayAnalizMesaji as string ?? "Görüntü analizi sonucu alınamadı.")
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info">
+                    Görüntü analizi tamamlandı. Önerileri belgeyle karşılaştırıp kaydedin.
+                </div>
+            }
 
             <a asp-controller="Belgeler" asp-action="Ac" asp-route-id="@Model.Id"
                target="_blank"
@@ -819,25 +861,28 @@
                         <thead>
                             <tr>
                                 <th>Belgedeki alan</th>
+                                <th>Görüntü analizi önerisi</th>
                                 <th>Yönetici incelemesi</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
                                 <td>İşveren veya yetkili imzası</td>
+                                <td>@OneriMetni(onayOnerisi?.Isveren)</td>
                                 <td>
                                     <select class="form-select"
-                                            name="isverenImzasi">
+                                            name="isverenImzasi"
+                                            data-oneri="@(onayOnerisi?.Isveren?.ToString().ToLowerInvariant())">
                                         <option value=""
-                                                selected="@(Model.IsverenImzasiVarMi == null)">
+                                                selected="@(isverenSecimi == null)">
                                             İncelenmedi
                                         </option>
                                         <option value="true"
-                                                selected="@(Model.IsverenImzasiVarMi == true)">
+                                                selected="@(isverenSecimi == true)">
                                             Belgede var
                                         </option>
                                         <option value="false"
-                                                selected="@(Model.IsverenImzasiVarMi == false)">
+                                                selected="@(isverenSecimi == false)">
                                             Belgede yok
                                         </option>
                                     </select>
@@ -845,19 +890,21 @@
                             </tr>
                             <tr>
                                 <td>İş yeri kaşesi</td>
+                                <td>@OneriMetni(onayOnerisi?.Kase)</td>
                                 <td>
                                     <select class="form-select"
-                                            name="isyeriKasesi">
+                                            name="isyeriKasesi"
+                                            data-oneri="@(onayOnerisi?.Kase?.ToString().ToLowerInvariant())">
                                         <option value=""
-                                                selected="@(Model.IsyeriKasesiVarMi == null)">
+                                                selected="@(kaseSecimi == null)">
                                             İncelenmedi
                                         </option>
                                         <option value="true"
-                                                selected="@(Model.IsyeriKasesiVarMi == true)">
+                                                selected="@(kaseSecimi == true)">
                                             Belgede var
                                         </option>
                                         <option value="false"
-                                                selected="@(Model.IsyeriKasesiVarMi == false)">
+                                                selected="@(kaseSecimi == false)">
                                             Belgede yok
                                         </option>
                                     </select>
@@ -865,19 +912,21 @@
                             </tr>
                             <tr>
                                 <td>Öğrenci onayı ve imzası</td>
+                                <td>@OneriMetni(onayOnerisi?.Ogrenci)</td>
                                 <td>
                                     <select class="form-select"
-                                            name="ogrenciImzasi">
+                                            name="ogrenciImzasi"
+                                            data-oneri="@(onayOnerisi?.Ogrenci?.ToString().ToLowerInvariant())">
                                         <option value=""
-                                                selected="@(Model.OgrenciImzasiVarMi == null)">
+                                                selected="@(ogrenciSecimi == null)">
                                             İncelenmedi
                                         </option>
                                         <option value="true"
-                                                selected="@(Model.OgrenciImzasiVarMi == true)">
+                                                selected="@(ogrenciSecimi == true)">
                                             Belgede var
                                         </option>
                                         <option value="false"
-                                                selected="@(Model.OgrenciImzasiVarMi == false)">
+                                                selected="@(ogrenciSecimi == false)">
                                             Belgede yok
                                         </option>
                                     </select>
@@ -885,19 +934,21 @@
                             </tr>
                             <tr>
                                 <td>Staj danışmanı onayı ve imzası</td>
+                                <td>@OneriMetni(onayOnerisi?.Danisman)</td>
                                 <td>
                                     <select class="form-select"
-                                            name="danismanImzasi">
+                                            name="danismanImzasi"
+                                            data-oneri="@(onayOnerisi?.Danisman?.ToString().ToLowerInvariant())">
                                         <option value=""
-                                                selected="@(Model.DanismanImzasiVarMi == null)">
+                                                selected="@(danismanSecimi == null)">
                                             İncelenmedi
                                         </option>
                                         <option value="true"
-                                                selected="@(Model.DanismanImzasiVarMi == true)">
+                                                selected="@(danismanSecimi == true)">
                                             Belgede var
                                         </option>
                                         <option value="false"
-                                                selected="@(Model.DanismanImzasiVarMi == false)">
+                                                selected="@(danismanSecimi == false)">
                                             Belgede yok
                                         </option>
                                     </select>
@@ -906,6 +957,14 @@
                         </tbody>
                     </table>
                 </div>
+
+                @if (onayOnerisi != null)
+                {
+                    <button type="button" class="btn btn-outline-secondary mb-2"
+                            onclick="this.closest('form').querySelectorAll('select[data-oneri]').forEach(s => { if (s.dataset.oneri === 'true' || s.dataset.oneri === 'false') s.value = s.dataset.oneri; });">
+                        Analiz önerilerini seçime uygula
+                    </button>
+                }
 
                 @if (Model.OnayIncelemeTarihi.HasValue)
                 {

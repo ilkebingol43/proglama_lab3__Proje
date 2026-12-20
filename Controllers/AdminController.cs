@@ -3,6 +3,7 @@ using Lab3_proje.Models.Entities;
 using Lab3_proje.Models.ViewModels;
 using Lab3_proje.Services;
 using Lab3_proje.Services.Validation;
+using Lab3_proje.Services.Ocr;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -21,12 +22,15 @@ namespace Lab3_proje.Controllers
     {
         private readonly AppDbContext _context;
         private readonly GoogleFormServisi _googleFormServisi;
+        private readonly IWebHostEnvironment _ortam;
 
         // constructor metot
-        public AdminController(AppDbContext context,GoogleFormServisi googleFormServisi)
+        public AdminController(AppDbContext context, GoogleFormServisi googleFormServisi,
+            IWebHostEnvironment ortam)
         {
             _context = context;
             _googleFormServisi = googleFormServisi;
+            _ortam = ortam;
         }
 
         // Tüm staj başvurularını listeler ve filtreler
@@ -111,6 +115,29 @@ namespace Lab3_proje.Controllers
                 return NotFound();
             }
 
+            var dosyaYolu = BelgeDeposu.KayitliDosyaYolu(
+                _ortam.ContentRootPath, basvuru.DosyaYolu);
+            if (dosyaYolu == null)
+            {
+                ViewBag.OnayAnalizMesaji = "Belge dosyası depoda bulunamadı. Belgeyi yeniden yükleyin.";
+            }
+            else if (string.IsNullOrWhiteSpace(basvuru.OcrSonucJson))
+            {
+                ViewBag.OnayAnalizMesaji = "Bu başvuruda OCR konum bilgisi bulunmuyor.";
+            }
+            else
+            {
+                var dosyaBilgisi = new FileInfo(dosyaYolu);
+                if (dosyaBilgisi.Length <= 5 * 1024 * 1024)
+                {
+                    var icerik = await System.IO.File.ReadAllBytesAsync(dosyaYolu);
+                    ViewBag.OnayOnerisi = Ek16OnayGoruntuKontrolu.Incele(
+                        icerik, basvuru.DosyaUzantisi, basvuru.OcrSonucJson);
+                    if (ViewBag.OnayOnerisi == null)
+                        ViewBag.OnayAnalizMesaji = "Görüntü veya Ek-16 yerleşimi doğrulanamadı. Alanları elle inceleyin.";
+                }
+                else ViewBag.OnayAnalizMesaji = "Dosya görüntü analizi boyut sınırını aşıyor.";
+            }
             return View(basvuru);
         }
         [HttpPost]

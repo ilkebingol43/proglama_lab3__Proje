@@ -211,9 +211,7 @@ namespace Lab3_proje.Services.Ocr
                 string okunan = string.Join(" ", sagdakiKelimeler);
                 if (arananEtiket is "STAJBASLAMATARIHI" or "STAJBASLANGICTARIHI" or "STAJBITISTARIHI" or "DOGUMTARIHI")
                 {
-                    var tarih = System.Text.RegularExpressions.Regex.Match(
-                        okunan, @"\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b");
-                    okunan = tarih.Success ? tarih.Value : string.Empty;
+                    okunan = OcrMetinEsleme.TarihiAyikla(okunan);
                 }
                 else if (arananEtiket is "STAJGUNSAYISI" or "MUHENDISSAYISI")
                 {
