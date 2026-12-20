@@ -35,10 +35,12 @@ namespace Lab3_proje.Models.ViewModels
         [Display(Name = "Okuduğu Bölüm")]
         public string Bolum { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "E-posta adresi zorunludur.")]
         [Display(Name = "E-posta")]
         [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi giriniz.")]
         public string Eposta { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Telefon numarası zorunludur.")]
         [Display(Name = "Telefon No")]
         public string TelefonNo { get; set; } = string.Empty;
 

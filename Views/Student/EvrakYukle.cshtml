@@ -69,7 +69,7 @@
 
                     <div class="col-md-6">
                         <label asp-for="Eposta" class="form-label fw-semibold">E-posta</label>
-                        <input asp-for="Eposta" type="email" class="form-control form-control-lg rounded-3" placeholder="Örn: ogrenci@staj.edu.tr" />
+                        <input asp-for="Eposta" type="email" class="form-control form-control-lg rounded-3" placeholder="Örn: ogrenci@staj.edu.tr" required />
                         <span asp-validation-for="Eposta" class="text-danger small"></span>
                     </div>
 
@@ -94,7 +94,7 @@
                             <span class="input-group-text">+90</span>
                             <input asp-for="TelefonNo" type="tel" autocomplete="tel-national"
                                    value="@Lab3_proje.Services.Validation.TelefonKontrolcu.GovdeyiGoster(Model.TelefonNo)"
-                                   class="form-control" placeholder="555 123 45 67" />
+                                   class="form-control" placeholder="555 123 45 67" required />
                         </div>
                         <small class="text-muted">Numarayı başında 0 olmadan girin. +90 otomatik eklenir.</small>
                         <span asp-validation-for="TelefonNo" class="text-danger small"></span>

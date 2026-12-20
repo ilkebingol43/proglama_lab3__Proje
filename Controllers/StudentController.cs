@@ -179,13 +179,24 @@ namespace Lab3_proje.Controllers
                 return RedirectToAction("Index");
             }
 
-            if (!string.IsNullOrWhiteSpace(model.TelefonNo))
+            if (string.IsNullOrWhiteSpace(model.TelefonNo))
             {
-                if (TelefonKontrolcu.TryNormalize(model.TelefonNo, out var telefon))
-                    model.TelefonNo = telefon;
-                else
-                    ModelState.AddModelError(nameof(model.TelefonNo),
-                        "Geçerli bir cep telefonu giriniz. Örn: 555 123 45 67.");
+                ModelState.AddModelError(nameof(model.TelefonNo),
+                    "Telefon numarası zorunludur.");
+            }
+            else if (TelefonKontrolcu.TryNormalize(model.TelefonNo, out var telefon))
+            {
+                model.TelefonNo = telefon;
+                KuralKontrolcu telefonKontrolcu = new TelefonKontrolcu();
+                if (!telefonKontrolcu.KontrolEt(model.TelefonNo, out string hataTelefon))
+                {
+                    ModelState.AddModelError(nameof(model.TelefonNo), hataTelefon);
+                }
+            }
+            else
+            {
+                ModelState.AddModelError(nameof(model.TelefonNo),
+                    "Geçerli bir cep telefonu giriniz. Örn: 555 123 45 67.");
             }
 
             if (!ModelState.IsValid)
@@ -232,6 +243,14 @@ namespace Lab3_proje.Controllers
             if (model.SecilenGunler == null || model.SecilenGunler.Count == 0)
             {
                 ModelState.AddModelError("", "Lütfen staj yapılacak en az bir gün seçiniz.");
+                return View(model);
+            }
+
+            // T.C. Kimlik / Yabancı Kimlik No kuralı kontrolü (PDF 6.2)
+            KuralKontrolcu kimlikKontrolcu = new TCKimlikKontrolcu();
+            if (!kimlikKontrolcu.KontrolEt($"{model.TcKimlikNo}|{model.Uyruk}", out string hataTc))
+            {
+                ModelState.AddModelError(nameof(model.TcKimlikNo), hataTc);
                 return View(model);
             }
 
