@@ -63,6 +63,18 @@ namespace Lab3_proje.Controllers
                         ) >= 0
                         ||
                         turkceKarsilastirma.IndexOf(
+                            b.Ogrenci?.OgrenciNo ?? string.Empty,
+                            arananMetin,
+                            System.Globalization.CompareOptions.IgnoreCase
+                        ) >= 0
+                        ||
+                        turkceKarsilastirma.IndexOf(
+                            b.Ogrenci?.UserName ?? string.Empty,
+                            arananMetin,
+                            System.Globalization.CompareOptions.IgnoreCase
+                        ) >= 0
+                        ||
+                        turkceKarsilastirma.IndexOf(
                             b.DosyaAdi ?? string.Empty,
                             arananMetin,
                             System.Globalization.CompareOptions.IgnoreCase

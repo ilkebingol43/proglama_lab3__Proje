@@ -452,10 +452,8 @@ namespace Lab3_proje.Controllers
             var uyusmazliklar = new List<string>();
             var elleKontrolEdilecekler = new List<string>();
 
-            if (ogrenci != null && !string.IsNullOrWhiteSpace(tarananMetin))
+            if (ogrenci != null)
             {
-                string normBelge = MetinNormallestir(tarananMetin);
-
                 string dbAdSoyad = ogrenci.Name ?? string.Empty;
                 string dbOgrenciNo = !string.IsNullOrWhiteSpace(ogrenci.OgrenciNo)
                     ? ogrenci.OgrenciNo
@@ -510,6 +508,10 @@ namespace Lab3_proje.Controllers
                 if (string.IsNullOrWhiteSpace(ogrenci.OkuduguBolum) && !string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OkuduguBolum = model.Bolum.Trim();
                 if (ogrenci.DogumTarihi == DateTime.MinValue && model.DogumTarihi.HasValue && model.DogumTarihi.Value > DateTime.MinValue) ogrenci.DogumTarihi = model.DogumTarihi.Value;
                 if (ogrenci.OncekiStajGünSayisi == 0 && model.OncekiStajGunSayisi > 0) ogrenci.OncekiStajGünSayisi = model.OncekiStajGunSayisi;
+
+                if (!string.IsNullOrWhiteSpace(tarananMetin))
+                {
+                    string normBelge = MetinNormallestir(tarananMetin);
 
                 // --- B) YÜKLENEN EK-16 BELGESİ vs. VERİTABANI (Giriş Yapan Öğrenci) KARŞILAŞTIRMASI ---
                 // 1. İsim Kontrolü (Giriş yapan öğrencinin DB'deki Ad Soyad bilgisi belgede tam olarak aranır)
@@ -672,6 +674,7 @@ namespace Lab3_proje.Controllers
      "Kurum / firma adı OCR metninde bulunamadı; belge üzerinde kontrol edilmeli");
                     }
                 }
+                }
             }
 
             // Teslime Hazır Olup Olmadığına Karar Verme ve Statü Belirleme
@@ -685,7 +688,14 @@ namespace Lab3_proje.Controllers
 
             ogrenci.SaglikYardimStatüsü = model.SaglikYardimStatusu.Trim();
 
-            if (ocrDestekliMi && ocrDurumu == "Basarisiz")
+            if (uyusmazliklar.Count > 0)
+            {
+                belirlenenStatu = "Hatali_Eksik";
+                raporMesaji =
+                    "Form ile kayıtlı öğrenci bilgileri arasında uyuşmazlıklar: " +
+                    string.Join("; ", uyusmazliklar) + ".";
+            }
+            else if (ocrDestekliMi && ocrDurumu == "Basarisiz")
             {
                 belirlenenStatu = "Inceleniyor";
                 raporMesaji =
@@ -698,13 +708,6 @@ namespace Lab3_proje.Controllers
                 raporMesaji =
                     "Belgeden metin çıkarılamadı. " +
                     "Belgenin okunabilirliği yönetici tarafından incelenmelidir.";
-            }
-            else if (uyusmazliklar.Count > 0)
-            {
-                belirlenenStatu = "Hatali_Eksik";
-                raporMesaji =
-                    "Form ile kayıtlı öğrenci bilgileri arasında uyuşmazlıklar: " +
-                    string.Join("; ", uyusmazliklar) + ".";
             }
             else
             {
