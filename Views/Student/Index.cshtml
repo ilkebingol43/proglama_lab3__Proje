@@ -179,7 +179,7 @@
                             <span class="fw-semibold text-dark d-block">Yüklenen Belge: @Model.DosyaAdi</span>
                             <small class="text-muted">Uzantı: @Model.DosyaUzantisi</small>
                         </div>
-                        <a href="@Model.DosyaYolu" target="_blank" class="btn btn-outline-primary btn-sm px-3 rounded-pill">
+                        <a asp-controller="Belgeler" asp-action="Ac" asp-route-id="@Model.Id" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm px-3 rounded-pill">
                             Dosyayı İndir / Aç
                         </a>
                     </div>

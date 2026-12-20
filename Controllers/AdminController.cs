@@ -613,14 +613,12 @@ namespace Lab3_proje.Controllers
                 return RedirectToAction("Index");
             }
 
-            // Sunucudaki fiziksel dosyayı sil
-            if (!string.IsNullOrEmpty(basvuru.DosyaYolu))
+            // Yeni ve eski basvurular icin dosyanin gercek konumunu bul.
+            var fizikselYol = BelgeDeposu.KayitliDosyaYolu(
+                Directory.GetCurrentDirectory(), basvuru.DosyaYolu);
+            if (fizikselYol != null)
             {
-                var fizikselYol = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", basvuru.DosyaYolu.TrimStart('/'));
-                if (System.IO.File.Exists(fizikselYol))
-                {
-                    System.IO.File.Delete(fizikselYol);
-                }
+                System.IO.File.Delete(fizikselYol);
             }
 
             _context.StajBasvurulari.Remove(basvuru);

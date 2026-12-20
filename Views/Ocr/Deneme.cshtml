@@ -8,8 +8,8 @@
     <h2>OCR Denemesi</h2>
 
     <p class="text-muted">
-        JPEG veya PNG görselindeki metni okuyun.
-        Görsel, işlem sırasında Google Cloud Vision'a gönderilir.
+        PDF, JPEG veya PNG dosyasındaki metni okuyun.
+        Dosya, işlem sırasında Google Cloud Vision'a gönderilir.
         En fazla 5 MB yükleyebilirsiniz.
     </p>
 
@@ -23,12 +23,12 @@
 
         <div class="mb-3">
             <label asp-for="Dosya" class="form-label">
-                Okunacak görsel
+                Okunacak PDF veya görsel
             </label>
 
             <input asp-for="Dosya"
                    type="file"
-                   accept=".jpg,.jpeg,.png"
+                   accept=".pdf,.jpg,.jpeg,.png"
                    class="form-control"
                    required />
 
@@ -56,7 +56,7 @@
                 @if (string.IsNullOrWhiteSpace(Model.OkunanMetin))
                 {
                     <p class="mb-0">
-                        İstek tamamlandı ancak görselde metin bulunamadı.
+                        İstek tamamlandı ancak dosyada metin bulunamadı.
                     </p>
                 }
                 else

@@ -5,7 +5,7 @@ namespace Lab3_proje.Models.ViewModels
 {
     public class OcrDenemeViewModel
     {
-        [Required(ErrorMessage = "Lütfen bir görsel seçin.")]
+        [Required(ErrorMessage = "Lütfen bir PDF veya görsel seçin.")]
         public IFormFile? Dosya { get; set; }
 
         public string? OkunanMetin { get; set; }

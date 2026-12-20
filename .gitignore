@@ -6,6 +6,16 @@
 # dotenv files
 .env
 
+# Yerel SQLite veritabanı ve geçici dosyaları
+/staj.db
+/staj.db-shm
+/staj.db-wal
+
+# Uploaded student documents (stored outside wwwroot)
+/App_Data/Uploads/
+# Legacy upload directory; already tracked files require a separate Git cleanup.
+/wwwroot/uploads/
+
 # User-specific files
 *.rsuser
 *.suo

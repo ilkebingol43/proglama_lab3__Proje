@@ -150,7 +150,7 @@
                                             </a>
 
                                             <!-- Dosyayı İndir -->
-                                            <a href="@item.DosyaYolu" target="_blank" class="btn btn-outline-secondary" download title="Belgeyi İndir">
+                                            <a asp-controller="Belgeler" asp-action="Ac" asp-route-id="@item.Id" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary" download title="Belgeyi İndir">
                                                 İndir
                                             </a>
 

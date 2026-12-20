@@ -259,11 +259,11 @@ namespace Lab3_proje.Controllers
                 return View(model);
             }
 
-            // İkametgâh Adresi Format ve Sıra Kontrolü (PDF 6.1)
+            // İkametgâh adresinin biçimini ve sırasını kontrol et.
             KuralKontrolcu adresKontrolcu = new AdresKontrolcu();
             if (!adresKontrolcu.KontrolEt(model.IkametgahAdresi, out string hataAdres))
             {
-                ModelState.AddModelError("IkametgahAdresi", hataAdres);
+                ModelState.AddModelError(nameof(model.IkametgahAdresi), hataAdres);
                 return View(model);
             }
 
@@ -298,14 +298,16 @@ namespace Lab3_proje.Controllers
             bool gorselMi = uzanti == ".jpg" ||
                             uzanti == ".jpeg" ||
                             uzanti == ".png";
+            bool pdfMi = uzanti == ".pdf";
+            bool ocrDestekliMi = gorselMi || pdfMi;
 
-            if (gorselMi)
+            if (ocrDestekliMi)
             {
                 if (model.BelgeDosyasi.Length > 5 * 1024 * 1024)
                 {
                     ModelState.AddModelError(
                         "",
-                        "OCR için görsel en fazla 5 MB olmalıdır.");
+                        "OCR için görsel veya PDF en fazla 5 MB olmalıdır.");
 
                     return View(model);
                 }
@@ -329,16 +331,18 @@ namespace Lab3_proje.Controllers
     };
 
                 bool pngMi = icerik.AsSpan().StartsWith(pngImzasi);
+                bool pdfImzasiVar = icerik.AsSpan().StartsWith("%PDF-"u8);
 
                 bool formatUyumlu =
                     (uzanti == ".png" && pngMi) ||
-                    ((uzanti == ".jpg" || uzanti == ".jpeg") && jpegMi);
+                    ((uzanti == ".jpg" || uzanti == ".jpeg") && jpegMi) ||
+                    (pdfMi && pdfImzasiVar);
 
                 if (!formatUyumlu)
                 {
                     ModelState.AddModelError(
                         "",
-                        "Görselin içeriği dosya uzantısıyla uyuşmuyor.");
+                        "Dosya içeriği seçilen uzantıyla uyuşmuyor.");
 
                     return View(model);
                 }
@@ -350,8 +354,11 @@ namespace Lab3_proje.Controllers
                 zamanAsimi.CancelAfter(TimeSpan.FromMinutes(3));
                 try
                 {
-                    var ocrSonucu = await _ocrServisi.MetniVeKonumuOkuAsync(
-                    icerik, zamanAsimi.Token);
+                    var ocrSonucu = pdfMi
+                        ? await _ocrServisi.PdfMetniVeKonumuOkuAsync(
+                            icerik, zamanAsimi.Token)
+                        : await _ocrServisi.MetniVeKonumuOkuAsync(
+                            icerik, zamanAsimi.Token);
 
                     tarananMetin = ocrSonucu.Metin;
                     ocrKonumJson = ocrSonucu.KonumJson;
@@ -376,6 +383,12 @@ namespace Lab3_proje.Controllers
                     _logger.LogError(
                         ex,
                         "Öğrenci başvurusunda OCR işlemi başarısız oldu.");
+
+                    if (pdfMi)
+                    {
+                        using var pdfStream = new MemoryStream(icerik);
+                        tarananMetin = PdfMetinCikar(pdfStream);
+                    }
                 }
                 finally
                 {
@@ -408,17 +421,6 @@ namespace Lab3_proje.Controllers
                     using (var docStream = model.BelgeDosyasi.OpenReadStream())
                     {
                         tarananMetin = DocMetinCikar(docStream);
-                    }
-                }
-                catch { }
-            }
-            else if (uzanti == ".pdf")
-            {
-                try
-                {
-                    using (var pdfStream = model.BelgeDosyasi.OpenReadStream())
-                    {
-                        tarananMetin = PdfMetinCikar(pdfStream);
                     }
                 }
                 catch { }
@@ -664,7 +666,7 @@ namespace Lab3_proje.Controllers
 
             ogrenci.SaglikYardimStatüsü = model.SaglikYardimStatusu.Trim();
 
-            if (gorselMi && ocrDurumu == "Basarisiz")
+            if (ocrDestekliMi && ocrDurumu == "Basarisiz")
             {
                 belirlenenStatu = "Inceleniyor";
                 raporMesaji =
@@ -697,8 +699,8 @@ namespace Lab3_proje.Controllers
                       "yönetici tarafından incelenmelidir.";
             }
 
-            // Dosyayı wwwroot/uploads klasörüne kaydetme
-            var yuklemeKlasoru = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
+            // Belgeler statik dosya klasorunun disinda tutulur.
+            var yuklemeKlasoru = Path.Combine(Directory.GetCurrentDirectory(), "App_Data", "Uploads");
             if (!Directory.Exists(yuklemeKlasoru))
             {
                 Directory.CreateDirectory(yuklemeKlasoru);
@@ -734,8 +736,8 @@ namespace Lab3_proje.Controllers
                 MuhendisSayisi = model.MuhendisSayisi,
                 MuhendisMezuniyetBolumu = model.MuhendisMezuniyetBolumu?.Trim(),
                 GoogleFormUrl = string.IsNullOrWhiteSpace(model.GoogleFormUrl)? null: model.GoogleFormUrl.Trim(),
-                OcrMetni = gorselMi ? tarananMetin : null,
-                OcrSonucJson = gorselMi ? ocrKonumJson : null,
+                OcrMetni = ocrDestekliMi ? tarananMetin : null,
+                OcrSonucJson = ocrDestekliMi ? ocrKonumJson : null,
                 OcrDurumu = ocrDurumu,
                 OcrHataMesaji = ocrHataMesaji,
                 OcrIslemTarihi = ocrIslemTarihi

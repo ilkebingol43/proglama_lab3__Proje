@@ -62,5 +62,91 @@ namespace Lab3_proje.Services.Ocr
 
             return (belge.Text ?? string.Empty, konumJson);
         }
+
+        public async Task<(string Metin, string? KonumJson)>
+            PdfMetniVeKonumuOkuAsync(
+                byte[] dosyaIcerigi,
+                CancellationToken cancellationToken = default)
+        {
+            var istemci = await new ImageAnnotatorClientBuilder
+            {
+                GrpcAdapter = RestGrpcAdapter.Default
+            }.BuildAsync(cancellationToken);
+
+            var girdi = new InputConfig
+            {
+                MimeType = "application/pdf",
+                Content = ByteString.CopyFrom(dosyaIcerigi)
+            };
+
+            var birlesikBelge = new TextAnnotation();
+            var metin = new System.Text.StringBuilder();
+            var ilkSayfa = 1;
+            int toplamSayfa = 0;
+
+            do
+            {
+                var istek = new AnnotateFileRequest
+                {
+                    InputConfig = girdi,
+                    Features =
+                    {
+                        new Feature { Type = Feature.Types.Type.DocumentTextDetection }
+                    }
+                };
+
+                // Bos Pages ilk bes sayfayi okur. Sonrakiler beserli gruplardir.
+                if (ilkSayfa > 1)
+                {
+                    istek.Pages.Add(Enumerable.Range(
+                        ilkSayfa,
+                        Math.Min(5, toplamSayfa - ilkSayfa + 1)));
+                }
+
+                var yanit = await istemci.BatchAnnotateFilesAsync(
+                    new[] { istek }, cancellationToken);
+
+                var dosyaYaniti = yanit.Responses.FirstOrDefault();
+                if (dosyaYaniti == null ||
+                    (dosyaYaniti.Error != null && dosyaYaniti.Error.Code != 0))
+                {
+                    throw new InvalidOperationException(
+                        "Google PDF OCR işlemi başarısız oldu.");
+                }
+
+                toplamSayfa = dosyaYaniti.TotalPages;
+                foreach (var sayfaYaniti in dosyaYaniti.Responses)
+                {
+                    if (sayfaYaniti.Error != null && sayfaYaniti.Error.Code != 0)
+                    {
+                        throw new InvalidOperationException(
+                            "Google PDF OCR sayfa işlemi başarısız oldu.");
+                    }
+
+                    var belge = sayfaYaniti.FullTextAnnotation;
+                    if (belge == null)
+                    {
+                        continue;
+                    }
+
+                    birlesikBelge.Pages.Add(belge.Pages);
+                    if (!string.IsNullOrWhiteSpace(belge.Text))
+                    {
+                        metin.AppendLine(belge.Text);
+                    }
+                }
+
+                ilkSayfa += 5;
+            }
+            while (ilkSayfa <= toplamSayfa);
+
+            if (birlesikBelge.Pages.Count == 0)
+            {
+                return (string.Empty, null);
+            }
+
+            birlesikBelge.Text = metin.ToString();
+            return (birlesikBelge.Text, JsonFormatter.Default.Format(birlesikBelge));
+        }
     }
 }

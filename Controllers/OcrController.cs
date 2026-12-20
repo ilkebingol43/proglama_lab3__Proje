@@ -53,11 +53,12 @@ namespace Lab3_proje.Controllers
 
             if (uzanti != ".jpg" &&
                 uzanti != ".jpeg" &&
-                uzanti != ".png")
+                uzanti != ".png" &&
+                uzanti != ".pdf")
             {
                 ModelState.AddModelError(
                     nameof(model.Dosya),
-                    "Bu deneme ekranında yalnızca JPEG ve PNG yükleyin.");
+                    "Bu deneme ekranında yalnızca PDF, JPEG ve PNG yükleyin.");
 
                 return View(model);
             }
@@ -79,16 +80,18 @@ namespace Lab3_proje.Controllers
             };
 
             bool pngMi = icerik.AsSpan().StartsWith(pngImzasi);
+            bool pdfMi = icerik.AsSpan().StartsWith("%PDF-"u8);
 
             bool formatUyumlu =
                 (uzanti == ".png" && pngMi) ||
-                ((uzanti == ".jpg" || uzanti == ".jpeg") && jpegMi);
+                ((uzanti == ".jpg" || uzanti == ".jpeg") && jpegMi) ||
+                (uzanti == ".pdf" && pdfMi);
 
             if (!formatUyumlu)
             {
                 ModelState.AddModelError(
                     nameof(model.Dosya),
-                    "Dosya içeriği seçilen görsel formatıyla uyuşmuyor.");
+                    "Dosya içeriği seçilen formatla uyuşmuyor.");
 
                 return View(model);
             }
@@ -97,13 +100,15 @@ namespace Lab3_proje.Controllers
                 CancellationTokenSource.CreateLinkedTokenSource(
                     cancellationToken);
 
-            zamanAsimi.CancelAfter(TimeSpan.FromSeconds(60));
+            zamanAsimi.CancelAfter(TimeSpan.FromMinutes(3));
 
             try
             {
-                model.OkunanMetin = await _ocrServisi.MetniOkuAsync(
-                    icerik,
-                    zamanAsimi.Token);
+                model.OkunanMetin = uzanti == ".pdf"
+                    ? (await _ocrServisi.PdfMetniVeKonumuOkuAsync(
+                        icerik, zamanAsimi.Token)).Metin
+                    : await _ocrServisi.MetniOkuAsync(
+                        icerik, zamanAsimi.Token);
 
                 model.IslemTamamlandi = true;
             }
@@ -122,7 +127,7 @@ namespace Lab3_proje.Controllers
                 }
                 else if (zamanAsimi.IsCancellationRequested)
                 {
-                    mesaj = "OCR işlemi 60 saniye içinde tamamlanamadı. " +
+                    mesaj = "OCR işlemi 3 dakika içinde tamamlanamadı. " +
                             "İstek süre sınırı nedeniyle iptal edildi.";
                 }
                 else
