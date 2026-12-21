@@ -248,6 +248,12 @@
                         <small id="ek16DosyaYardimi" class="text-muted d-block mt-1">Fotoğrafı sayfanın tam üzerinden, dört köşesi ve imza alanları görünecek şekilde çekin. Kenarlardaki masa boşluğunu kırpın. JPG, JPEG, PNG ve PDF için sınır 5 MB. Word belgesi de yükleyebilirsiniz (DOC, DOCX).</small>
                     </div>
 
+                    <div class="col-12 form-check ms-2">
+                        <input asp-for="ElYazisiModu" class="form-check-input" />
+                        <label asp-for="ElYazisiModu" class="form-check-label">El yazısı okuma ipucunu kullan</label>
+                        <small class="text-muted d-block">El yazısı içeren PDF veya fotoğraflar için deneyebilirsiniz. Varsayılan okuma otomatiktir.</small>
+                    </div>
+
                     <div class="col-12">
                         <label asp-for="GoogleFormUrl" class="form-label fw-semibold">Staj Evrağı Teslim Google Form URL'si</label>
                         <input asp-for="GoogleFormUrl" id="googleFormUrlInput" class="form-control form-control-lg rounded-3" placeholder="https://forms.gle/... veya https://docs.google.com/forms/..." />

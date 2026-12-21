@@ -29,6 +29,7 @@ Kocaeli Üniversitesi Yazılım Mühendisliği Bölümü **Programlama Laboratuv
 - **Gelişmiş Arama ve Filtreleme:** Başvuruları statüye göre filtreleme; öğrenci adı, öğrenci numarası ve dosya adına göre Türkçe duyarsız arama.
 - **Google Cloud Vision OCR ve Konum Bazlı Kutu Kontrolü:**
   - PNG, JPEG ve çok sayfalı PDF belgelerinde (el yazısı dâhil) metin ve kelime koordinat okuma (`GoogleOcrServisi`).
+  - Öğrenci yükleme ve OCR deneme ekranlarında isteğe bağlı **el yazısı okuma ipucu**. Vision ipucunu reddederse otomatik algılama ile yeniden denenir.
   - Etiketlerin sağındaki kutu değerlerini koordinat üzerinden okuma (`OcrSatirKontrolu` — `Vertices` ve `NormalizedVertices` desteği) ve telefon/adres/yıl/firma adı normalizasyonu (`OcrMetinEsleme`).
   - Canlı görsel/PDF test etmek için `/Ocr/Deneme` ekranı.
 - **İmza ve Kaşe Görüntü Analizi (`Ek16OnayGoruntuKontrolu`):** `Docnet.Core` (PDFium) ve `SkiaSharp` ile EK-16 üzerindeki 4 onay bölgesini piksel yoğunluğu açısından inceleyerek yöneticiye ön değerlendirme sunar. İşveren imzası ve kaşesi mevcut, öğrenci ve danışman imza alanları boş doğrulanmadan başvuru onaylanamaz.
@@ -116,6 +117,29 @@ Kocaeli Üniversitesi Yazılım Mühendisliği Bölümü **Programlama Laboratuv
    dotnet run
    ```
 5. Tarayıcınızda açın: `http://localhost:5227`
+
+### El yazısı okumasını deneme
+
+Yönetici olarak `/Ocr/Deneme` sayfasında aynı PDF, JPEG veya PNG dosyasını önce otomatik algılama ile, ardından **El yazısı okuma ipucunu kullan** seçeneğiyle okuyup sonuçları karşılaştırın. Öğrenci yükleme ekranında da aynı seçenek bulunur. Varsayılan otomatik algılamadır.
+
+Vision kullanıldığında seçenek, Cloud Vision’a `mul-Latn-t-i0-handwrit` ipucunu iletir. Bu ipucu Latin alfabesi için Google’ın örneğinde yer alır. Google çoğu durumda otomatik algılamayı önerir. İpucu reddedilirse istek ipucusuz tekrarlanır ve ek API kullanımı oluşabilir. Document AI kullanıldığında seçenek `tr` dil ipucunu iletir. Türkçe el yazısındaki doğruluk belgeye göre değişir. [Google el yazısı kılavuzu](https://cloud.google.com/vision/docs/handwriting) · [İpucu örneği](https://cloud.google.com/vision/docs/samples/vision-handwritten-ocr-beta)
+
+Vision, düşük güvenli sonuçlarda veya el yazısı seçeneği açıkken görüntüyü büyütüp yerel parlaklık ve keskinlik düzeltmesiyle yeniden okuyabilir. Tek sayfalı PDF’lerde de görüntü üzerinden ikinci okuma denenir. İkinci sonuç yeterli metin kapsamı ve daha yüksek güven sağlarsa kullanılır. Ek Vision çağrıları ücret doğurabilir.
+
+### İsteğe bağlı Google Document AI
+
+Belge odaklı OCR için Google Cloud’da Document AI API’yi etkinleştirin ve `us` veya `eu` konumunda bir **Enterprise Document OCR** işlemcisi oluşturun. Projenin faturalandırması ve hesabın `documentai.processors.processOnline` izni bulunmalıdır. İşlemciyi yapılandırınca uygulama önce Document AI kullanır. Hata durumunda Vision’a döner. Her iki hizmet de belgeyi Google Cloud’a gönderir ve ücretlendirme uygulanabilir.
+
+Mevcut `GOOGLE_APPLICATION_CREDENTIALS` ayarıyla birlikte işlemci adını uygulamanın ortamına tanımlayın. Aşağıdaki değerleri kendi işlemcinizle değiştirin.
+
+```powershell
+$env:DocumentAI__ProcessorName = "projects/proje-kimligi/locations/eu/processors/islemci-kimligi"
+dotnet run
+```
+
+`/Ocr/Deneme` kullanılan hizmeti gösterir. İşlemci adı tanımlıysa aynı dosyayı yalnızca Vision ile de karşılaştırabilirsiniz. [Document AI kurulum kılavuzu](https://cloud.google.com/document-ai/docs/setup)
+
+Çevrimdışı OCR kontrollerini çalıştırmak için `dotnet run --project Tests/OcrKontrol/OcrKontrol.csproj` komutunu kullanın.
 
 ### 🔑 Varsayılan Yönetici (Admin) Girişi
 - **Kullanıcı Adı:** `admin`

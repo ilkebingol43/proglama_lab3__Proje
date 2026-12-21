@@ -11,6 +11,8 @@ namespace Lab3_proje.Models.ViewModels
         [Display(Name = "Ek-16 Belgesi")]
         public IFormFile? BelgeDosyasi { get; set; }
 
+        public bool ElYazisiModu { get; set; }
+
         // --- 1. ÖĞRENCİ BİLGİLERİ (Ek-16 Formu 1. Bölüm) ---
         [Required(ErrorMessage = "Öğrenci adı soyadı zorunludur.")]
         [Display(Name = "Ad Soyad")]

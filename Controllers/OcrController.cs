@@ -22,7 +22,7 @@ namespace Lab3_proje.Controllers
         [HttpGet]
         public IActionResult Deneme()
         {
-            return View(new OcrDenemeViewModel());
+            return View(new OcrDenemeViewModel { DocumentAiHazir = _ocrServisi.DocumentAiHazir });
         }
 
         [HttpPost]
@@ -32,6 +32,7 @@ namespace Lab3_proje.Controllers
             OcrDenemeViewModel model,
             CancellationToken cancellationToken)
         {
+            model.DocumentAiHazir = _ocrServisi.DocumentAiHazir;
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -106,10 +107,11 @@ namespace Lab3_proje.Controllers
             {
                 model.OkunanMetin = uzanti == ".pdf"
                     ? (await _ocrServisi.PdfMetniVeKonumuOkuAsync(
-                        icerik, zamanAsimi.Token)).Metin
+                        icerik, zamanAsimi.Token, model.ElYazisiModu, model.SadeceVision)).Metin
                     : await _ocrServisi.MetniOkuAsync(
-                        icerik, zamanAsimi.Token);
+                        icerik, zamanAsimi.Token, model.ElYazisiModu, model.SadeceVision);
 
+                model.OkumaYontemi = _ocrServisi.SonOkumaYontemi;
                 model.IslemTamamlandi = true;
             }
             catch (Exception ex) when (

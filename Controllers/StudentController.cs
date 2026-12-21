@@ -375,9 +375,9 @@ namespace Lab3_proje.Controllers
                 {
                     var ocrSonucu = pdfMi
                         ? await _ocrServisi.PdfMetniVeKonumuOkuAsync(
-                            icerik, zamanAsimi.Token)
+                            icerik, zamanAsimi.Token, model.ElYazisiModu)
                         : await _ocrServisi.MetniVeKonumuOkuAsync(
-                            icerik, zamanAsimi.Token);
+                            icerik, zamanAsimi.Token, model.ElYazisiModu);
 
                     tarananMetin = ocrSonucu.Metin;
                     ocrKonumJson = ocrSonucu.KonumJson;

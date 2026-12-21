@@ -24,6 +24,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient<GoogleFormServisi>();
+builder.Services.AddHttpClient<Lab3_proje.Services.Ocr.DocumentAiOcrServisi>();
 
 builder.Services.AddScoped<Lab3_proje.Services.Ocr.GoogleOcrServisi>();
 
