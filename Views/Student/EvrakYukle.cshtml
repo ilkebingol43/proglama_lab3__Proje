@@ -242,10 +242,10 @@
             <div class="card-body p-4">
                 <div class="row g-3">
                     <div class="col-12">
-                        <label asp-for="BelgeDosyasi" class="form-label fw-semibold">İmzalı Ek-16 Staj Belgesi (PDF veya Word)</label>
-                        <input asp-for="BelgeDosyasi" type="file" class="form-control form-control-lg rounded-3" accept=".doc,.docx,.pdf,.jpeg,.jpg,.png" required />
+                        <label asp-for="BelgeDosyasi" class="form-label fw-semibold">İmzalı Ek-16 belgesi veya belgenin fotoğrafı</label>
+                        <input asp-for="BelgeDosyasi" type="file" class="form-control form-control-lg rounded-3" accept=".doc,.docx,.pdf,.jpeg,.jpg,.png" aria-describedby="ek16DosyaYardimi" required />
                         <span asp-validation-for="BelgeDosyasi" class="text-danger small"></span>
-                        <small class="text-muted d-block mt-1">Desteklenen formatlar: .pdf, .docx, .doc, .jpeg, .png</small>
+                        <small id="ek16DosyaYardimi" class="text-muted d-block mt-1">Fotoğrafı sayfanın tam üzerinden, dört köşesi ve imza alanları görünecek şekilde çekin. Kenarlardaki masa boşluğunu kırpın. JPG, JPEG, PNG ve PDF için sınır 5 MB. Word belgesi de yükleyebilirsiniz (DOC, DOCX).</small>
                     </div>
 
                     <div class="col-12">

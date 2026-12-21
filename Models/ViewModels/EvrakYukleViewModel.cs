@@ -51,6 +51,7 @@ namespace Lab3_proje.Models.ViewModels
         public string IkametgahAdresi { get; set; } = string.Empty;
 
         [Display(Name = "Önceki Staj Gün Sayısı")]
+        [Range(0, int.MaxValue, ErrorMessage = "Önceki staj gün sayısı negatif olamaz.")]
         public int OncekiStajGunSayisi { get; set; } = 0;
 
         [Display(Name = "Sağlık Yardımı Statüsü")]

@@ -11,7 +11,7 @@ namespace Lab3_proje.Services
 {
     public class GoogleFormServisi
     {
-        private record FormSorusu(string Baslik, bool Zorunlu);
+        private record FormSorusu(string Baslik, bool Zorunlu, bool TarihSorusu);
         private readonly HttpClient _httpClient;
 
         public GoogleFormServisi(HttpClient httpClient)
@@ -68,7 +68,8 @@ namespace Lab3_proje.Services
                 // 3. Öğrenci + Ek-17 bilgilerini form sorularıyla eşleştir
                 var formVerisi = VerileriEsle(alanEslesmeleri, basvuru);
                 var eksikSorular = alanEslesmeleri
-                    .Where(s => s.Value.Zorunlu && !formVerisi.ContainsKey(s.Key))
+                    .Where(s => s.Value.Zorunlu && !formVerisi.ContainsKey(s.Key) &&
+                        !(s.Value.TarihSorusu && formVerisi.ContainsKey(s.Key + "_year")))
                     .Select(s => s.Value.Baslik)
                     .ToList();
                 if (eksikSorular.Count > 0)
@@ -164,7 +165,9 @@ namespace Lab3_proje.Services
                                     ilkAlan[2].ValueKind == JsonValueKind.Number &&
                                     ilkAlan[2].TryGetInt32(out int zorunluDegeri) &&
                                     zorunluDegeri == 1;
-                                sonuc[$"entry.{entryId}"] = new FormSorusu(baslik, zorunlu);
+                                bool tarihSorusu = soru[3].ValueKind == JsonValueKind.Number &&
+                                    soru[3].TryGetInt32(out int soruTuru) && soruTuru == 9;
+                                sonuc[$"entry.{entryId}"] = new FormSorusu(baslik, zorunlu, tarihSorusu);
                             }
                         }
                     }
@@ -205,6 +208,7 @@ namespace Lab3_proje.Services
             if (Icerir("devam etmedigi") || Icerir("devamsizlik"))
                 return (basvuru.DevamEtmedigiGunSayisi ?? 0).ToString();
             if (Icerir("tc kimlik") || Icerir("t c kimlik") || Icerir("kimlik numara") ||
+                Regex.IsMatch(soru, @"\bt c si\b") ||
                 Regex.IsMatch(soru, @"\b(tc|t c|tckn|tckimlik)\b"))
             {
                 var tc = ogr?.TCKimlik;
@@ -215,7 +219,7 @@ namespace Lab3_proje.Services
             }
             if (Icerir("uyruk"))
                 return ogr?.Uyruk;
-            if (Icerir("mail") || Icerir("e posta"))
+            if (Icerir("mail") || Icerir("e posta") || Icerir("eposta"))
                 return isletme ? null : ogr?.Email;
             if (Icerir("telefon") || Icerir("tel no") || Icerir("iletisim"))
                 return isletme ? null : ogr?.TelefonNumarası;
@@ -230,6 +234,9 @@ namespace Lab3_proje.Services
             if (Icerir("adres") || Icerir("ikamet"))
                 return ogr?.IkametgahAdresi;
             if (Icerir("dogum tarihi"))
+                return ogr != null && ogr.DogumTarihi != DateTime.MinValue
+                    ? ogr.DogumTarihi.ToString("dd.MM.yyyy") : null;
+            if (Icerir("dogum") && Icerir("tarih"))
                 return ogr != null && ogr.DogumTarihi != DateTime.MinValue
                     ? ogr.DogumTarihi.ToString("dd.MM.yyyy") : null;
             if (Icerir("baslangic") || Icerir("baslama tarihi"))
@@ -252,9 +259,11 @@ namespace Lab3_proje.Services
             if (Icerir("soyad") && (Icerir("ad soyad") || Icerir("adi soyadi") ||
                 Icerir("ad ve soyad") || Icerir("ogrenci adi")))
                 return adSoyad;
-            if (soru == "soyadi" || soru == "soyad" || soru == "ogrenci soyadi")
+            if (soru == "soyadi" || soru == "soyad" || soru == "ogrenci soyadi" ||
+                soru == "ogrencini soyadi" || soru == "ogrencinin soyadi")
                 return soyad;
-            if (soru == "adi" || soru == "ad" || soru == "ogrenci adi" || soru == "ogrenci ad")
+            if (soru == "adi" || soru == "ad" || soru == "ogrenci adi" || soru == "ogrenci ad" ||
+                soru == "ogrencinin adi" || soru == "ogrencini adi")
                 return ad;
             if (soru == "ad soyad" || soru == "adi soyadi")
                 return adSoyad;
@@ -268,7 +277,21 @@ namespace Lab3_proje.Services
             foreach (var entry in entryler)
             {
                 var deger = AlanDegeri(entry.Value.Baslik, basvuru);
-                if (!string.IsNullOrWhiteSpace(deger))
+                if (string.IsNullOrWhiteSpace(deger))
+                    continue;
+
+                if (entry.Value.TarihSorusu)
+                {
+                    if (DateTime.TryParseExact(deger, "dd.MM.yyyy",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var tarih))
+                    {
+                        veriler[entry.Key + "_year"] = tarih.Year.ToString();
+                        veriler[entry.Key + "_month"] = tarih.Month.ToString();
+                        veriler[entry.Key + "_day"] = tarih.Day.ToString();
+                    }
+                }
+                else
                     veriler[entry.Key] = deger;
             }
             return veriler;

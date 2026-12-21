@@ -1,4 +1,4 @@
-﻿@model Lab3_proje.Models.Entities.StajBasvuru
+@model Lab3_proje.Models.Entities.StajBasvuru
 
 @{
     ViewData["Title"] = "Öğrenci Paneli";
@@ -340,13 +340,14 @@
                                 bool formTcUyusmaz = raporNotu.Contains("T.C. Kimlik No formda", StringComparison.OrdinalIgnoreCase);
                                 bool formEmailUyusmaz = raporNotu.Contains("E-posta adresi formda", StringComparison.OrdinalIgnoreCase);
 
-                                string DurumMetin(string? girilen, bool formUyusmaz, bool belgedeEslesti, bool benzer = false)
+                                string DurumMetin(string? girilen, bool formUyusmaz, bool belgedeEslesti, bool benzer = false, bool okunamadi = false)
                                 {
                                     if (formUyusmaz) return "uyusmuyor";
                                     if (string.IsNullOrWhiteSpace(girilen)) return "bos";
                                     if (ocrBasarisizVeyaMetinYok || !ocrVar) return "bekliyor";
                                     if (belgedeEslesti) return "eslesti";
                                     if (benzer) return "benzer";
+                                    if (okunamadi) return "bekliyor";
                                     return "uyusmuyor";
                                 }
 
@@ -400,19 +401,19 @@
                                 {
                                     ("Öğrenci Adı Soyadı", ogrenci?.Name ?? "-", OkunanAciklama(adSatiri.OkunanMetin, adEslesti, formAdUyusmaz), DurumMetin(ogrenci?.Name, formAdUyusmaz, adEslesti)),
                                     ("Öğrenci Numarası", string.IsNullOrWhiteSpace(ogrenciNumarasi) ? "-" : ogrenciNumarasi, OkunanAciklama(numaraSatiri.OkunanMetin, noEslesti, formNoUyusmaz), DurumMetin(ogrenciNumarasi, formNoUyusmaz, noEslesti)),
-                                    ("T.C. Kimlik No", string.IsNullOrWhiteSpace(kayitliTc) ? "-" : kayitliTc, OkunanAciklama(tcSatiri.OkunanMetin, tcEslesti, formTcUyusmaz), DurumMetin(kayitliTc, formTcUyusmaz, tcEslesti)),
+                                    ("T.C. Kimlik No", kayitliTc.Length == 11 ? "*******" + kayitliTc[^4..] : "-", OkunanAciklama(null, tcEslesti, formTcUyusmaz), DurumMetin(kayitliTc, formTcUyusmaz, tcEslesti)),
                                     ("Doğum Tarihi", string.IsNullOrWhiteSpace(dogumTarihi) ? "-" : dogumTarihi, OkunanAciklama(dogumSatiri.OkunanMetin, dogumEslesti), DurumMetin(dogumTarihi, false, dogumEslesti)),
                                     ("Okuduğu Bölüm", string.IsNullOrWhiteSpace(kayitliBolum) ? "-" : kayitliBolum, OkunanAciklama(bolumSatiri.OkunanMetin, bolumEslesti), DurumMetin(kayitliBolum, false, bolumEslesti)),
                                     ("E-posta", string.IsNullOrWhiteSpace(ogrenci?.Email) ? "-" : ogrenci.Email, OkunanAciklama(null, emailEslesti, formEmailUyusmaz), DurumMetin(ogrenci?.Email, formEmailUyusmaz, emailEslesti)),
                                     ("Telefon No", string.IsNullOrWhiteSpace(ogrenci?.TelefonNumarası) ? "-" : ogrenci.TelefonNumarası, OkunanAciklama(null, telEslesti), DurumMetin(ogrenci?.TelefonNumarası, false, telEslesti)),
-                                    ("İkametgâh Adresi", string.IsNullOrWhiteSpace(ogrenci?.IkametgahAdresi) ? "-" : ogrenci.IkametgahAdresi, OkunanAciklama(null, adresEslesti), DurumMetin(ogrenci?.IkametgahAdresi, false, adresEslesti)),
+                                    ("İkametgâh Adresi", string.IsNullOrWhiteSpace(ogrenci?.IkametgahAdresi) ? "-" : ogrenci.IkametgahAdresi, OkunanAciklama(null, adresEslesti), DurumMetin(ogrenci?.IkametgahAdresi, false, adresEslesti, okunamadi: true)),
                                     ("Öğretim Yılı", string.IsNullOrWhiteSpace(Model.OgretimYili) ? "-" : $"{Model.OgretimYili} {Model.Yariyil}".Trim(), OkunanAciklama(ogretimYiliSatiri.OkunanMetin, ogretimYiliEslesti), DurumMetin(Model.OgretimYili, false, ogretimYiliEslesti)),
                                     ("Önceki Staj Gün Sayısı", oncekiStajGunu, oncekiStajGunu == "0" ? "Önceki staj yok (belge üzerinde kontrol edilir)" : OkunanAciklama(null, oncekiStajEslesti), oncekiStajGunu == "0" ? "bekliyor" : DurumMetin(oncekiStajGunu, false, oncekiStajEslesti)),
-                                    ("Kurum / Firma Adı", string.IsNullOrWhiteSpace(Model.KurumAdi) ? "-" : Model.KurumAdi, OkunanAciklama(firmaAdiSatiri.OkunanMetin, firmaEslesiyor), DurumMetin(Model.KurumAdi, false, firmaEslesiyor, firmaBenzer)),
-                                    ("İşletme Adresi", string.IsNullOrWhiteSpace(Model.KurumAdresi) ? "-" : Model.KurumAdresi, OkunanAciklama(null, kurumAdresEslesti), DurumMetin(Model.KurumAdresi, false, kurumAdresEslesti)),
+                                    ("Kurum / Firma Adı", string.IsNullOrWhiteSpace(Model.KurumAdi) ? "-" : Model.KurumAdi, OkunanAciklama(firmaAdiSatiri.OkunanMetin, firmaEslesiyor), DurumMetin(Model.KurumAdi, false, firmaEslesiyor, firmaBenzer, string.IsNullOrWhiteSpace(firmaAdiSatiri.OkunanMetin))),
+                                    ("İşletme Adresi", string.IsNullOrWhiteSpace(Model.KurumAdresi) ? "-" : Model.KurumAdresi, OkunanAciklama(null, kurumAdresEslesti), DurumMetin(Model.KurumAdresi, false, kurumAdresEslesti, okunamadi: true)),
                                     ("Kurumdaki Mühendis Sayısı", Model.MuhendisSayisi.ToString(), OkunanAciklama(okunanMuhendisSayisi, muhendisEslesti), DurumMetin(Model.MuhendisSayisi.ToString(), false, muhendisEslesti)),
-                                    ("Staj Başlangıç Tarihi", Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"), OkunanAciklama(baslangicSatiri.OkunanMetin, baslangicEslesti), DurumMetin(Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"), false, baslangicEslesti)),
-                                    ("Staj Bitiş Tarihi", Model.StajBitisTarihi.ToString("dd.MM.yyyy"), OkunanAciklama(bitisSatiri.OkunanMetin, bitisEslesti), DurumMetin(Model.StajBitisTarihi.ToString("dd.MM.yyyy"), false, bitisEslesti)),
+                                    ("Staj Başlangıç Tarihi", Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"), OkunanAciklama(baslangicSatiri.OkunanMetin, baslangicEslesti), DurumMetin(Model.StajBaslangicTarihi.ToString("dd.MM.yyyy"), false, baslangicEslesti, okunamadi: string.IsNullOrWhiteSpace(baslangicSatiri.OkunanMetin))),
+                                    ("Staj Bitiş Tarihi", Model.StajBitisTarihi.ToString("dd.MM.yyyy"), OkunanAciklama(bitisSatiri.OkunanMetin, bitisEslesti), DurumMetin(Model.StajBitisTarihi.ToString("dd.MM.yyyy"), false, bitisEslesti, okunamadi: string.IsNullOrWhiteSpace(bitisSatiri.OkunanMetin))),
                                     ("Hesaplanan Staj Süresi", $"{Model.HesaplanmısStajGunSayısı} İş Günü", OkunanAciklama(okunanStajGunu, stajGunuEslesti), DurumMetin(Model.HesaplanmısStajGunSayısı.ToString(), false, stajGunuEslesti)),
                                     ("İşveren / Yetkili İmzası", "Belgede olmalı", OnayAciklama(Model.IsverenImzasiVarMi, true), OnayDurumu(Model.IsverenImzasiVarMi, true)),
                                     ("İş Yeri Kaşesi", "Belgede olmalı", OnayAciklama(Model.IsyeriKasesiVarMi, true), OnayDurumu(Model.IsyeriKasesiVarMi, true)),

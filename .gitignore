@@ -13,6 +13,7 @@
 
 # Uploaded student documents (stored outside wwwroot)
 /App_Data/Uploads/
+/App_Data/Keys/
 # Legacy upload directory; already tracked files require a separate Git cleanup.
 /wwwroot/uploads/
 

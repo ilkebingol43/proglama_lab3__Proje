@@ -2,8 +2,20 @@ using Lab3_proje.Data;
 using Microsoft.AspNetCore.Authentication.Cookies; //
 using Microsoft.EntityFrameworkCore;
 using Lab3_proje.Services;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var anahtarDizini = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys");
+Directory.CreateDirectory(anahtarDizini);
+var veriKoruma = builder.Services.AddDataProtection()
+    .SetApplicationName("Lab3StajSistemi")
+    .PersistKeysToFileSystem(new DirectoryInfo(anahtarDizini));
+if (OperatingSystem.IsWindows())
+{
+    veriKoruma.ProtectKeysWithDpapi();
+}
+builder.Services.AddSingleton<OcrVeriKoruyucu>();
 
 // SQLite Veritabanı Bağlantısı
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -66,6 +78,7 @@ using (var scope = app.Services.CreateScope()) //
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     context.Database.Migrate();
+    OcrKayitlariniKoru.Donustur(context, scope.ServiceProvider.GetRequiredService<OcrVeriKoruyucu>());
     DbSeeder.SeedAdmin(context);
 }
  app.Run();

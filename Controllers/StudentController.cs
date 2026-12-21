@@ -507,7 +507,7 @@ namespace Lab3_proje.Controllers
                 if (string.IsNullOrWhiteSpace(ogrenci.Uyruk) && !string.IsNullOrWhiteSpace(model.Uyruk)) ogrenci.Uyruk = model.Uyruk.Trim();
                 if (string.IsNullOrWhiteSpace(ogrenci.OkuduguBolum) && !string.IsNullOrWhiteSpace(model.Bolum)) ogrenci.OkuduguBolum = model.Bolum.Trim();
                 if (ogrenci.DogumTarihi == DateTime.MinValue && model.DogumTarihi.HasValue && model.DogumTarihi.Value > DateTime.MinValue) ogrenci.DogumTarihi = model.DogumTarihi.Value;
-                if (ogrenci.OncekiStajGünSayisi == 0 && model.OncekiStajGunSayisi > 0) ogrenci.OncekiStajGünSayisi = model.OncekiStajGunSayisi;
+                ogrenci.OncekiStajGünSayisi = model.OncekiStajGunSayisi;
 
                 if (!string.IsNullOrWhiteSpace(tarananMetin))
                 {
